@@ -21,6 +21,8 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Realtime geofence event notifications on the live tracking page
 - Geofence alert rule management, duplicate suppression, list, acknowledgement, and resolution workflow
 
+For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
+
 Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation request actions are audit logged internally. There is no user-facing audit log page yet.
 
 ## Local Setup
