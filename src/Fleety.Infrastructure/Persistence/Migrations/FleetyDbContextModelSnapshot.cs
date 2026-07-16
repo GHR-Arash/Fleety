@@ -647,6 +647,15 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("LastTelemetryRecordId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool?>("PendingIsInside")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PendingSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PendingTelemetryRecordId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -45,7 +45,8 @@
 - Geofence management UI exists at `/geofences`; it is a protected Blazor interactive server page that calls `GeofenceService` and `VehicleGroupService` directly, supports circle and polygon create/edit, map click-to-set-center circle editing, map click-to-add polygon vertices, polygon vertex removal/clear controls, vehicle-group assignment checkboxes, and active/inactive status changes.
 - Accepted telemetry is applied to `Fleety.Processing.Geofences.GeofenceProcessor` after trip processing.
 - Geofence processing evaluates active group-assigned circle and polygon geofences for the telemetry vehicle and persists one `fleety.geofence_vehicle_states` row per organization/vehicle/geofence.
-- First geofence observation establishes inside/outside state without emitting an event; newer telemetry transitions emit `GeofenceEntered` or `GeofenceExited` rows in `fleety.geofence_events`; out-of-order telemetry does not mutate geofence state.
+- First geofence observation establishes inside/outside state without emitting an event; newer telemetry transitions start a pending inside/outside candidate in `fleety.geofence_vehicle_states`.
+- `GeofenceProcessor` confirms a pending geofence transition only after the configured debounce window, then emits one `GeofenceEntered` or `GeofenceExited` row using the confirming telemetry record. Out-of-order telemetry does not mutate stable or pending geofence state.
 - Geofence event history reads use `GeofenceEventHistoryService` and `IGeofenceEventHistoryRepository` from `Fleety.Application.Geofences`; EF projections live in `Fleety.Infrastructure.Geofences.GeofenceEventHistoryRepository`.
 - Geofence event history APIs are exposed at authenticated `GET /api/geofence-events` and `GET /api/geofence-events/export.csv`.
 - Geofence event history reads accept optional vehicle, vehicle group, geofence, event type, date range, and limit filters; reads are organization-scoped and narrowed by vehicle-group claims when present.
@@ -64,7 +65,7 @@
 - Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
 - Protected `/alerts` UI lists and filters alerts and supports acknowledge/resolve actions.
-- Non-geofence rule evaluation, notification delivery, alert assignment, notes, active schedule evaluation, and GPS-noise hysteresis are still deferred.
+- Non-geofence rule evaluation, notification delivery, alert assignment, notes, active schedule evaluation, and distance-based geofence hysteresis buffers are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

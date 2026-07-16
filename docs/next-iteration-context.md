@@ -172,6 +172,11 @@
 - Accepted telemetry creates geofence alerts only for active matching geofence event rules assigned to the vehicle's group; created alerts store the matching rule ID and use the rule severity.
 - Suppression windows skip duplicate active alerts for the same rule, vehicle, geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
 - Slice 35 verification passes with `.artifacts\release-bin-slice35\`: Release build succeeds with 0 warnings and full Release suite passes 378/378 tests.
+- Slice 36 geofence boundary debounce is implemented.
+- `AddGeofenceVehicleStateDebounce` migration adds nullable pending transition fields to `fleety.geofence_vehicle_states`.
+- `GeofenceProcessor` keeps stable inside/outside state separate from pending transition candidates and confirms geofence events after the configured debounce window.
+- The default geofence transition debounce window is 60 seconds; tests can set it to 0 seconds to preserve immediate transition behavior.
+- Slice 36 verification passes with `.artifacts\release-bin-slice36\`: Release build succeeds with 0 warnings and full Release suite passes 389/389 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -183,8 +188,8 @@ Phase 2 should continue with historical activity workflows:
 1. Define and implement real trip replay/mutation semantics, if recalculation should change stored trips.
 2. Dedicated report aggregate queries if preview-row summaries become insufficient.
 3. Notifications, alert assignment, notes, escalation, and schedules.
-4. GPS-noise hysteresis or boundary debounce for geofence events.
-5. Non-geofence alert rule evaluation such as overspeed, idle, and offline rules.
+4. Non-geofence alert rule evaluation such as overspeed, idle, and offline rules.
+5. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals
 

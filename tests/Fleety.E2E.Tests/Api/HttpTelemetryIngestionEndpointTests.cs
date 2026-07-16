@@ -12,6 +12,7 @@ using Fleety.Domain.Identity;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
 using Fleety.Ingestion.Contracts;
+using Fleety.Processing.Geofences;
 using Fleety.Processing.VehicleStates;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -118,6 +119,72 @@ public sealed class HttpTelemetryIngestionEndpointTests
         Assert.Same(
             Assert.Single(geofenceProcessor.EventsToReturn),
             Assert.Single(geofenceAlertCreator.CreatedEvents));
+    }
+
+    [Fact]
+    public async Task Post_DebouncesGeofenceEventsBeforePublishingAndAlertCreation()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = VehicleId.New();
+        var geofenceId = GeofenceId.New();
+        var device = NewDevice(organizationId);
+        var telemetry = new InMemoryTelemetryRecordRepository();
+        var geofenceRepository = new InMemoryGeofenceProcessingRepository([
+            NewActiveGeofence(geofenceId)
+        ]);
+        var geofenceProcessor = new GeofenceProcessor(
+            geofenceRepository,
+            new GeofenceProcessingOptions { TransitionDebounceSeconds = 60 });
+        var geofenceEventPublisher = new CapturingGeofenceEventPublisher();
+        var geofenceAlertCreator = new CapturingGeofenceAlertCreator();
+        await using var app = CreateApp(
+            [device],
+            [new DeviceAssignment(DeviceAssignmentId.New(), organizationId, vehicleId, device.Id, DateTimeOffset.UtcNow)],
+            telemetry,
+            geofenceProcessor: geofenceProcessor,
+            geofenceEventPublisher: geofenceEventPublisher,
+            geofenceAlertCreator: geofenceAlertCreator);
+        using var client = app.CreateClient();
+
+        AddDeviceHeaders(client, "secret", "message-outside");
+        using var outsideResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId) with
+            {
+                timestamp = Timestamp(10),
+                latitude = 35.02,
+                longitude = 51.0
+            });
+        AddDeviceHeaders(client, "secret", "message-pending");
+        using var pendingResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId) with
+            {
+                timestamp = Timestamp(10).AddSeconds(15),
+                latitude = 35.0,
+                longitude = 51.0
+            });
+        AddDeviceHeaders(client, "secret", "message-confirmed");
+        using var confirmedResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId) with
+            {
+                timestamp = Timestamp(10).AddSeconds(75),
+                latitude = 35.0,
+                longitude = 51.0
+            });
+
+        Assert.Equal(HttpStatusCode.Accepted, outsideResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, pendingResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, confirmedResponse.StatusCode);
+        var geofenceEvent = Assert.Single(geofenceRepository.Events);
+        Assert.Equal(GeofenceEventTypes.Entered, geofenceEvent.EventType);
+        Assert.Equal(Timestamp(10).AddSeconds(75), geofenceEvent.OccurredAt);
+        Assert.Same(geofenceEvent, Assert.Single(geofenceEventPublisher.PublishedEvents));
+        Assert.Same(geofenceEvent, Assert.Single(geofenceAlertCreator.CreatedEvents));
+        var state = Assert.Single(geofenceRepository.States);
+        Assert.True(state.IsInside);
+        Assert.Null(state.PendingIsInside);
     }
 
     [Fact]
@@ -302,7 +369,7 @@ public sealed class HttpTelemetryIngestionEndpointTests
         InMemoryLatestVehicleStateRepository? latestVehicleStates = null,
         CapturingLiveTrackingUpdatePublisher? publisher = null,
         CapturingTripProcessor? tripProcessor = null,
-        CapturingGeofenceProcessor? geofenceProcessor = null,
+        IGeofenceProcessor? geofenceProcessor = null,
         CapturingGeofenceEventPublisher? geofenceEventPublisher = null,
         CapturingGeofenceAlertCreator? geofenceAlertCreator = null)
     {
@@ -352,6 +419,7 @@ public sealed class HttpTelemetryIngestionEndpointTests
     private static void AddDeviceHeaders(HttpClient client, string secret, string idempotencyKey)
     {
         client.DefaultRequestHeaders.Authorization = new("DeviceKey", secret);
+        client.DefaultRequestHeaders.Remove(TelemetryIngestionDefaults.IdempotencyKeyHeaderName);
         client.DefaultRequestHeaders.Add(TelemetryIngestionDefaults.IdempotencyKeyHeaderName, idempotencyKey);
     }
 
@@ -372,6 +440,18 @@ public sealed class HttpTelemetryIngestionEndpointTests
             12543000,
             361200,
             82);
+
+    private static DateTimeOffset Timestamp(int hour) =>
+        new(2026, 7, 15, hour, 0, 0, TimeSpan.Zero);
+
+    private static ActiveGeofenceForProcessing NewActiveGeofence(GeofenceId geofenceId) =>
+        new(
+            geofenceId,
+            GeofenceShapeTypes.Circle,
+            CenterLatitude: 35.0,
+            CenterLongitude: 51.0,
+            RadiusMeters: 500,
+            PolygonVertices: []);
 
     private sealed record TelemetryPayload(
         string deviceId,
@@ -580,6 +660,49 @@ public sealed class HttpTelemetryIngestionEndpointTests
             CreatedEvents.AddRange(events);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class InMemoryGeofenceProcessingRepository(
+        IReadOnlyCollection<ActiveGeofenceForProcessing> activeGeofences)
+        : IGeofenceProcessingRepository
+    {
+        public List<GeofenceVehicleState> States { get; } = [];
+
+        public List<GeofenceEvent> Events { get; } = [];
+
+        public Task<IReadOnlyCollection<ActiveGeofenceForProcessing>> ListActiveForVehicleAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(activeGeofences);
+        }
+
+        public Task<GeofenceVehicleState?> GetStateAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            GeofenceId geofenceId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(States.SingleOrDefault(state =>
+                state.OrganizationId == organizationId
+                && state.VehicleId == vehicleId
+                && state.GeofenceId == geofenceId));
+        }
+
+        public Task AddStateAsync(GeofenceVehicleState state, CancellationToken cancellationToken)
+        {
+            States.Add(state);
+            return Task.CompletedTask;
+        }
+
+        public Task AddEventAsync(GeofenceEvent geofenceEvent, CancellationToken cancellationToken)
+        {
+            Events.Add(geofenceEvent);
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed record TripProcessingCall(TelemetryRecord TelemetryRecord, DriverId? DriverId);

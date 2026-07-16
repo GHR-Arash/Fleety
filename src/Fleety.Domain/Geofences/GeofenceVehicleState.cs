@@ -29,6 +29,9 @@ public sealed class GeofenceVehicleState
         LastTelemetryRecordId = lastTelemetryRecordId;
         LastTelemetryAt = lastTelemetryAt;
         IsInside = isInside;
+        PendingIsInside = null;
+        PendingTelemetryRecordId = null;
+        PendingSince = null;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
@@ -44,12 +47,21 @@ public sealed class GeofenceVehicleState
 
     public bool IsInside { get; private set; }
 
+    public bool? PendingIsInside { get; private set; }
+
+    public TelemetryRecordId? PendingTelemetryRecordId { get; private set; }
+
+    public DateTimeOffset? PendingSince { get; private set; }
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>
+    /// Records newer telemetry and maintains any pending geofence transition candidate.
+    /// </summary>
     public bool ApplyTelemetry(
         TelemetryRecordId telemetryRecordId,
         DateTimeOffset telemetryTimestamp,
-        bool isInside)
+        bool observedIsInside)
     {
         if (telemetryTimestamp <= LastTelemetryAt)
         {
@@ -58,8 +70,54 @@ public sealed class GeofenceVehicleState
 
         LastTelemetryRecordId = telemetryRecordId;
         LastTelemetryAt = telemetryTimestamp;
-        IsInside = isInside;
+        if (observedIsInside == IsInside)
+        {
+            ClearPendingTransition();
+        }
+        else if (PendingIsInside != observedIsInside)
+        {
+            PendingIsInside = observedIsInside;
+            PendingTelemetryRecordId = telemetryRecordId;
+            PendingSince = telemetryTimestamp;
+        }
+
         UpdatedAt = DateTimeOffset.UtcNow;
         return true;
+    }
+
+    /// <summary>
+    /// Checks whether the pending candidate has lasted long enough to confirm.
+    /// </summary>
+    public bool IsPendingTransitionReady(DateTimeOffset telemetryTimestamp, TimeSpan debounceWindow)
+    {
+        if (PendingIsInside is null || PendingSince is null)
+        {
+            return false;
+        }
+
+        return telemetryTimestamp - PendingSince.Value >= debounceWindow;
+    }
+
+    /// <summary>
+    /// Commits the pending candidate as the stable geofence state.
+    /// </summary>
+    public bool ConfirmPendingTransition()
+    {
+        if (PendingIsInside is null)
+        {
+            return false;
+        }
+
+        IsInside = PendingIsInside.Value;
+        ClearPendingTransition();
+        UpdatedAt = DateTimeOffset.UtcNow;
+        return true;
+    }
+
+    private void ClearPendingTransition()
+    {
+        PendingIsInside = null;
+        PendingTelemetryRecordId = null;
+        PendingSince = null;
     }
 }

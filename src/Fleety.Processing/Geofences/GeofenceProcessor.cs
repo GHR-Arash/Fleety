@@ -4,7 +4,10 @@ using Fleety.Domain.Telemetry;
 
 namespace Fleety.Processing.Geofences;
 
-public sealed class GeofenceProcessor(IGeofenceProcessingRepository geofences) : IGeofenceProcessor
+public sealed class GeofenceProcessor(
+    IGeofenceProcessingRepository geofences,
+    GeofenceProcessingOptions options)
+    : IGeofenceProcessor
 {
     public async Task<IReadOnlyCollection<GeofenceEvent>> ApplyTelemetryAsync(
         TelemetryRecord telemetryRecord,
@@ -60,6 +63,18 @@ public sealed class GeofenceProcessor(IGeofenceProcessingRepository geofences) :
 
             hasChanges = true;
             if (wasInside == isInside)
+            {
+                continue;
+            }
+
+            if (!state.IsPendingTransitionReady(
+                telemetryRecord.DeviceTimestamp,
+                options.TransitionDebounceWindow))
+            {
+                continue;
+            }
+
+            if (!state.ConfirmPendingTransition())
             {
                 continue;
             }

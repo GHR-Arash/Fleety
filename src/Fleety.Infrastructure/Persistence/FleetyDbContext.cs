@@ -852,6 +852,11 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                     telemetryRecordId => telemetryRecordId.Value,
                     value => new TelemetryRecordId(value));
 
+            builder.Property(state => state.PendingTelemetryRecordId)
+                .HasConversion(
+                    telemetryRecordId => telemetryRecordId.HasValue ? telemetryRecordId.Value.Value : (Guid?)null,
+                    value => value.HasValue ? new TelemetryRecordId(value.Value) : null);
+
             builder.HasIndex(state => new
             {
                 state.OrganizationId,

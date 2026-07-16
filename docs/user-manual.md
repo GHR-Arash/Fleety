@@ -17,7 +17,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Reports UI
 - Vehicle activity CSV export
 - Geofence management UI and APIs
-- Geofence event history UI, APIs, and CSV export
+- Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
 - Geofence alert rule management, duplicate suppression, list, acknowledgement, and resolution workflow
 
@@ -173,7 +173,7 @@ Accepted telemetry also updates the internal latest vehicle state projection use
 
 Accepted telemetry also updates internal trip history. Moving telemetry can start a trip, valid coordinates append route points, and stopped telemetry can complete the active trip.
 
-Accepted telemetry also updates internal geofence state for active circle and polygon geofences assigned to the vehicle's group. The first observation establishes whether the vehicle is inside or outside; later transitions create internal entered/exited event records.
+Accepted telemetry also updates internal geofence state for active circle and polygon geofences assigned to the vehicle's group. The first observation establishes whether the vehicle is inside or outside. Later transitions must remain in the changed state for the configured debounce window before internal entered/exited event records are created.
 
 ## Trip History APIs
 
@@ -248,7 +248,7 @@ Geofence management endpoints:
 
 Geofences must be assigned to at least one vehicle group. Circle create and update requests include name, category, center latitude/longitude, radius meters, and vehicle group IDs. Polygon create and update requests include name, category, ordered vertices, and vehicle group IDs. Status changes currently support active/inactive management.
 
-Geofence entry/exit events are generated internally from accepted telemetry for active circle and polygon geofences. Persisted entered/exited events are published to connected live tracking clients. Matching active alert rules create open alerts. Direct vehicle-level geofence assignment and advanced polygon editing such as drag handles, snapping, undo, and GeoJSON import/export are not implemented yet.
+Geofence entry/exit events are generated internally from accepted telemetry for active circle and polygon geofences. Boundary changes are debounced before event rows are persisted, so brief GPS jitter near a boundary does not immediately create event history, realtime feed items, or alerts. Persisted entered/exited events are published to connected live tracking clients. Matching active alert rules create open alerts. Direct vehicle-level geofence assignment and advanced polygon editing such as drag handles, snapping, undo, and GeoJSON import/export are not implemented yet.
 
 ## Geofence Event History APIs
 
@@ -304,7 +304,7 @@ Alert endpoints:
 
 The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from persisted geofence events when active matching alert rules exist. Notification delivery, assignment, notes, escalation, schedules, non-geofence rule evaluation, and GPS-noise hysteresis are not implemented yet.
+Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Notification delivery, assignment, notes, escalation, schedules, and non-geofence rule evaluation are not implemented yet.
 
 ## Trip History UI
 
@@ -374,4 +374,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Notifications, alert assignment/notes/escalation, non-geofence alert rule evaluation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, geofence hysteresis/debounce, and maintenance
+- Notifications, alert assignment/notes/escalation, non-geofence alert rule evaluation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance

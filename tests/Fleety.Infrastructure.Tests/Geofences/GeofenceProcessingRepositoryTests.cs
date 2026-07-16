@@ -140,6 +140,45 @@ public sealed class GeofenceProcessingRepositoryTests
         Assert.Equal(telemetry.Id, persistedEvent.SourceTelemetryRecordId);
     }
 
+    [Fact]
+    public async Task AddStateAsync_PersistsPendingTransitionState()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var group = NewGroup(organizationId, "Assigned");
+        var vehicle = NewVehicle(organizationId, group.Id, "FLT-100");
+        var geofence = NewGeofence(organizationId, "Depot", group.Id);
+        var telemetry = NewTelemetry(organizationId, vehicle.Id);
+        var pendingTelemetryId = TelemetryRecordId.New();
+        var pendingAt = telemetry.DeviceTimestamp.AddSeconds(15);
+        database.Context.AddRange(new Organization(organizationId, "Org", "UTC"), group, vehicle, geofence);
+        await database.Context.SaveChangesAsync();
+        var state = new GeofenceVehicleState(
+            organizationId,
+            vehicle.Id,
+            geofence.Id,
+            telemetry.Id,
+            telemetry.DeviceTimestamp,
+            isInside: false);
+        state.ApplyTelemetry(pendingTelemetryId, pendingAt, observedIsInside: true);
+
+        await database.Repository.AddStateAsync(state, CancellationToken.None);
+        await database.Repository.SaveChangesAsync(CancellationToken.None);
+        database.Context.ChangeTracker.Clear();
+
+        var persistedState = await database.Repository.GetStateAsync(
+            organizationId,
+            vehicle.Id,
+            geofence.Id,
+            CancellationToken.None);
+
+        Assert.NotNull(persistedState);
+        Assert.False(persistedState.IsInside);
+        Assert.True(persistedState.PendingIsInside);
+        Assert.Equal(pendingTelemetryId, persistedState.PendingTelemetryRecordId);
+        Assert.Equal(pendingAt, persistedState.PendingSince);
+    }
+
     private static VehicleGroup NewGroup(OrganizationId organizationId, string name) =>
         new(VehicleGroupId.New(), organizationId, name);
 

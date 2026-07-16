@@ -24,21 +24,25 @@ public sealed class GeofenceVehicleStateTests
         Assert.Equal(telemetryRecordId, state.LastTelemetryRecordId);
         Assert.Equal(timestamp, state.LastTelemetryAt);
         Assert.True(state.IsInside);
+        Assert.Null(state.PendingIsInside);
+        Assert.Null(state.PendingTelemetryRecordId);
+        Assert.Null(state.PendingSince);
     }
 
     [Fact]
-    public void ApplyTelemetry_UpdatesNewerState()
+    public void ApplyTelemetry_UpdatesNewerSameState()
     {
         var state = NewState(isInside: false);
         var nextTelemetryId = TelemetryRecordId.New();
         var nextTimestamp = state.LastTelemetryAt.AddMinutes(1);
 
-        var changed = state.ApplyTelemetry(nextTelemetryId, nextTimestamp, isInside: true);
+        var changed = state.ApplyTelemetry(nextTelemetryId, nextTimestamp, observedIsInside: false);
 
         Assert.True(changed);
         Assert.Equal(nextTelemetryId, state.LastTelemetryRecordId);
         Assert.Equal(nextTimestamp, state.LastTelemetryAt);
-        Assert.True(state.IsInside);
+        Assert.False(state.IsInside);
+        Assert.Null(state.PendingIsInside);
     }
 
     [Fact]
@@ -50,15 +54,83 @@ public sealed class GeofenceVehicleStateTests
         var olderChanged = state.ApplyTelemetry(
             TelemetryRecordId.New(),
             state.LastTelemetryAt.AddSeconds(-1),
-            isInside: true);
+            observedIsInside: true);
         var sameChanged = state.ApplyTelemetry(
             TelemetryRecordId.New(),
             state.LastTelemetryAt,
-            isInside: true);
+            observedIsInside: true);
 
         Assert.False(olderChanged);
         Assert.False(sameChanged);
         Assert.Equal(originalTelemetryId, state.LastTelemetryRecordId);
+        Assert.False(state.IsInside);
+        Assert.Null(state.PendingIsInside);
+    }
+
+    [Fact]
+    public void ApplyTelemetry_StartsPendingTransitionWhenObservedStateChanges()
+    {
+        var state = NewState(isInside: false);
+        var nextTelemetryId = TelemetryRecordId.New();
+        var nextTimestamp = state.LastTelemetryAt.AddMinutes(1);
+
+        var changed = state.ApplyTelemetry(nextTelemetryId, nextTimestamp, observedIsInside: true);
+
+        Assert.True(changed);
+        Assert.False(state.IsInside);
+        Assert.True(state.PendingIsInside);
+        Assert.Equal(nextTelemetryId, state.PendingTelemetryRecordId);
+        Assert.Equal(nextTimestamp, state.PendingSince);
+    }
+
+    [Fact]
+    public void ApplyTelemetry_ClearsPendingTransitionWhenStableStateReturns()
+    {
+        var state = NewState(isInside: false);
+        state.ApplyTelemetry(TelemetryRecordId.New(), state.LastTelemetryAt.AddMinutes(1), observedIsInside: true);
+
+        state.ApplyTelemetry(TelemetryRecordId.New(), state.LastTelemetryAt.AddMinutes(1), observedIsInside: false);
+
+        Assert.False(state.IsInside);
+        Assert.Null(state.PendingIsInside);
+        Assert.Null(state.PendingTelemetryRecordId);
+        Assert.Null(state.PendingSince);
+    }
+
+    [Fact]
+    public void IsPendingTransitionReady_UsesConfiguredDebounceWindow()
+    {
+        var state = NewState(isInside: false);
+        var pendingAt = state.LastTelemetryAt.AddMinutes(1);
+        state.ApplyTelemetry(TelemetryRecordId.New(), pendingAt, observedIsInside: true);
+
+        Assert.False(state.IsPendingTransitionReady(pendingAt.AddSeconds(59), TimeSpan.FromSeconds(60)));
+        Assert.True(state.IsPendingTransitionReady(pendingAt.AddSeconds(60), TimeSpan.FromSeconds(60)));
+    }
+
+    [Fact]
+    public void ConfirmPendingTransition_CommitsCandidateAndClearsPendingState()
+    {
+        var state = NewState(isInside: false);
+        state.ApplyTelemetry(TelemetryRecordId.New(), state.LastTelemetryAt.AddMinutes(1), observedIsInside: true);
+
+        var confirmed = state.ConfirmPendingTransition();
+
+        Assert.True(confirmed);
+        Assert.True(state.IsInside);
+        Assert.Null(state.PendingIsInside);
+        Assert.Null(state.PendingTelemetryRecordId);
+        Assert.Null(state.PendingSince);
+    }
+
+    [Fact]
+    public void ConfirmPendingTransition_ReturnsFalseWithoutPendingTransition()
+    {
+        var state = NewState(isInside: false);
+
+        var confirmed = state.ConfirmPendingTransition();
+
+        Assert.False(confirmed);
         Assert.False(state.IsInside);
     }
 

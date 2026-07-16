@@ -140,8 +140,11 @@
 - Slice 35 alert rule evaluation and suppression applies configured active geofence event rules during telemetry-driven alert creation. Matching rules create rule-linked alerts using rule severity; no matching active rule means no geofence alert.
 - Duplicate geofence alert suppression is scoped to active open/acknowledged alerts for the same organization, alert rule, vehicle, geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
 - Slice 35 verification passes with `.artifacts\release-bin-slice35\`: Release build succeeds with 0 warnings and full Release suite passes 378/378 tests.
-- Notifications, alert assignment/notes/escalation, active schedule evaluation, non-geofence rule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is geofence hysteresis/debounce, real trip replay/mutation recalculation, dedicated report aggregates, notification delivery, or alert assignment/notes/escalation.
+- Slice 36 geofence boundary debounce adds persistent pending transition state to `fleety.geofence_vehicle_states`; boundary changes must remain changed for the configured debounce window before `GeofenceEntered`/`GeofenceExited` rows are persisted.
+- The default geofence transition debounce window is 60 seconds. A zero-second option preserves immediate transition behavior for tests.
+- Slice 36 verification passes with `.artifacts\release-bin-slice36\`: Release build succeeds with 0 warnings and full Release suite passes 389/389 tests.
+- Notifications, alert assignment/notes/escalation, active schedule evaluation, non-geofence rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is real trip replay/mutation recalculation, dedicated report aggregates, notification delivery, alert assignment/notes/escalation, or non-geofence alert rule evaluation.
 
 ## Open Decisions
 

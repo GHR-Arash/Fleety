@@ -57,6 +57,7 @@ builder.Services.AddScoped<VehicleStateCalculator>();
 builder.Services.AddScoped<ILatestVehicleStateProcessor, LatestVehicleStateProcessor>();
 builder.Services.AddSingleton(new TripProcessingOptions());
 builder.Services.AddScoped<ITripProcessor, TripProcessor>();
+builder.Services.AddSingleton(new GeofenceProcessingOptions());
 builder.Services.AddScoped<IGeofenceProcessor, GeofenceProcessor>();
 builder.Services.AddScoped<IGeofenceAlertCreator, GeofenceAlertCreator>();
 builder.Services.AddScoped<ILiveTrackingUpdatePublisher, SignalRLiveTrackingUpdatePublisher>();
