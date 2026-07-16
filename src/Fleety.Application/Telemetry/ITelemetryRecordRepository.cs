@@ -19,5 +19,12 @@ public interface ITelemetryRecordRepository
         VehicleId vehicleId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<TelemetryRecord>> ListByVehicleTimeRangeAsync(
+        OrganizationId organizationId,
+        VehicleId vehicleId,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

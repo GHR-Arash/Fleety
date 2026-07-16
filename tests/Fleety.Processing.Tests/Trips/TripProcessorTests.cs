@@ -167,6 +167,16 @@ public sealed class TripProcessorTests
 
         public int SaveChangesCount { get; private set; }
 
+        public Task<Trip?> GetByIdAsync(
+            OrganizationId organizationId,
+            TripId tripId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(Trips.SingleOrDefault(trip =>
+                trip.OrganizationId == organizationId
+                && trip.Id == tripId));
+        }
+
         public Task<Trip?> GetActiveByVehicleAsync(
             OrganizationId organizationId,
             VehicleId vehicleId,

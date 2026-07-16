@@ -43,6 +43,36 @@ public sealed class TelemetryRecordRepository(FleetyDbContext dbContext) : ITele
             .ToArrayAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<TelemetryRecord>> ListByVehicleTimeRangeAsync(
+        OrganizationId organizationId,
+        VehicleId vehicleId,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        var vehicleTelemetry = dbContext.TelemetryRecords
+            .Where(record =>
+                record.OrganizationId == organizationId
+                && record.VehicleId == vehicleId);
+
+        if (dbContext.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var records = await vehicleTelemetry.ToArrayAsync(cancellationToken);
+
+            return records
+                .Where(record => record.DeviceTimestamp >= from && record.DeviceTimestamp <= to)
+                .OrderBy(record => record.DeviceTimestamp)
+                .ThenBy(record => record.ReceivedAt)
+                .ToArray();
+        }
+
+        return await vehicleTelemetry
+            .Where(record => record.DeviceTimestamp >= from && record.DeviceTimestamp <= to)
+            .OrderBy(record => record.DeviceTimestamp)
+            .ThenBy(record => record.ReceivedAt)
+            .ToArrayAsync(cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return dbContext.SaveChangesAsync(cancellationToken);

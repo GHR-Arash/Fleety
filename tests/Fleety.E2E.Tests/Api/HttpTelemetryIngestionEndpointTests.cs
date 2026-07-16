@@ -570,6 +570,22 @@ public sealed class HttpTelemetryIngestionEndpointTests
             Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(
                 Records.Where(record => record.OrganizationId == organizationId && record.VehicleId == vehicleId).ToArray());
 
+        public Task<IReadOnlyCollection<TelemetryRecord>> ListByVehicleTimeRangeAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            DateTimeOffset from,
+            DateTimeOffset to,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(
+                Records
+                    .Where(record =>
+                        record.OrganizationId == organizationId
+                        && record.VehicleId == vehicleId
+                        && record.DeviceTimestamp >= from
+                        && record.DeviceTimestamp <= to)
+                    .OrderBy(record => record.DeviceTimestamp)
+                    .ToArray());
+
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 

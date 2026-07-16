@@ -9,6 +9,20 @@ namespace Fleety.Infrastructure.Trips;
 
 public sealed class TripRepository(FleetyDbContext dbContext) : ITripRepository
 {
+    public Task<Trip?> GetByIdAsync(
+        OrganizationId organizationId,
+        TripId tripId,
+        CancellationToken cancellationToken)
+    {
+        return dbContext.Trips
+            .Include(trip => trip.RoutePoints)
+            .SingleOrDefaultAsync(
+                trip =>
+                    trip.OrganizationId == organizationId
+                    && trip.Id == tripId,
+                cancellationToken);
+    }
+
     public Task<Trip?> GetActiveByVehicleAsync(
         OrganizationId organizationId,
         VehicleId vehicleId,

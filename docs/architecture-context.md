@@ -36,9 +36,9 @@
 - Trip history APIs are authenticated, organization-scoped, and narrowed by vehicle-group claims when present.
 - Trip CSV export is exposed at authenticated `GET /api/trips/export.csv` and accepts the same filters as trip history list reads.
 - `TripCsvExportService` reuses `TripHistoryService.ListAsync`, so exported rows follow the same organization and vehicle-group authorization behavior as the visible trip list.
-- Trip recalculation foundation is exposed at authenticated `POST /api/trips/{tripId}/recalculate`.
-- `TripRecalculationService` reuses `TripHistoryService.GetAsync` for organization and vehicle-group authorization, appends a `Trip.RecalculationRequested` audit record, and returns the current trip detail without mutating stored trips.
-- Trip replay/mutation from telemetry history is still deferred; the current recalculation endpoint establishes the public contract and audit behavior only.
+- Trip recalculation is exposed at authenticated `POST /api/trips/{tripId}/recalculate`.
+- `TripRecalculationService` reuses `TripHistoryService.GetAsync` for organization and vehicle-group authorization, appends a `Trip.RecalculationRequested` audit record, loads the persisted trip plus telemetry in the current trip time window, rebuilds route points and derived distance/timing fields, persists the mutation, and returns the updated trip detail.
+- Trip recalculation does not split, merge, or create trips across adjacent telemetry windows.
 - Circle and polygon geofence management foundation is implemented in `Fleety.Domain.Geofences`, `Fleety.Application.Geofences`, and `Fleety.Infrastructure.Geofences`.
 - Geofences are organization-owned, assigned to one or more vehicle groups, and persisted in `fleety.geofences` plus `fleety.geofence_vehicle_group_assignments`. Polygon vertices are persisted in `fleety.geofence_polygon_vertices`.
 - Geofence management APIs are exposed at authenticated `/api/geofences` endpoints for list, circle create/update, polygon create/update, detail, and status changes.

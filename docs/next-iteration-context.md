@@ -177,6 +177,10 @@
 - `GeofenceProcessor` keeps stable inside/outside state separate from pending transition candidates and confirms geofence events after the configured debounce window.
 - The default geofence transition debounce window is 60 seconds; tests can set it to 0 seconds to preserve immediate transition behavior.
 - Slice 36 verification passes with `.artifacts\release-bin-slice36\`: Release build succeeds with 0 warnings and full Release suite passes 389/389 tests.
+- Slice 37 trip recalculation replay is implemented.
+- `POST /api/trips/{tripId}/recalculate` now keeps the existing organization and vehicle-group authorization, writes `Trip.RecalculationRequested`, reloads telemetry for the stored trip time window, rebuilds route points/distance/timing on the existing trip, and returns the updated trip detail.
+- Recalculation does not split, merge, or create trips; it replays telemetry inside the current persisted trip window only.
+- Slice 37 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 394/394 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -185,11 +189,10 @@
 
 Phase 2 should continue with historical activity workflows:
 
-1. Define and implement real trip replay/mutation semantics, if recalculation should change stored trips.
-2. Dedicated report aggregate queries if preview-row summaries become insufficient.
-3. Notifications, alert assignment, notes, escalation, and schedules.
-4. Non-geofence alert rule evaluation such as overspeed, idle, and offline rules.
-5. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
+1. Dedicated report aggregate queries if preview-row summaries become insufficient.
+2. Notifications, alert assignment, notes, escalation, and schedules.
+3. Non-geofence alert rule evaluation such as overspeed, idle, and offline rules.
+4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals
 
@@ -198,7 +201,6 @@ Phase 2 should continue with historical activity workflows:
 - Geofences.
 - Alerts.
 - Full dashboard.
-- Trip replay/mutation recalculation.
 - Maintenance workflows.
 - TimescaleDB, Redis, Orleans, or message broker infrastructure.
 

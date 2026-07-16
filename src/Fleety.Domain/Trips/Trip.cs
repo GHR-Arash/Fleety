@@ -68,6 +68,75 @@ public sealed class Trip
 
     public IReadOnlyCollection<TripRoutePoint> RoutePoints => routePoints.AsReadOnly();
 
+    /// <summary>
+    /// Rebuilds route points and derived trip timing from historical telemetry in the current trip window.
+    /// </summary>
+    public void RecalculateFromTelemetry(
+        IReadOnlyCollection<TelemetryRecord> telemetryRecords,
+        double movementSpeedThresholdKph = 5)
+    {
+        ArgumentNullException.ThrowIfNull(telemetryRecords);
+
+        if (movementSpeedThresholdKph < 0 || double.IsNaN(movementSpeedThresholdKph))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(movementSpeedThresholdKph),
+                "Movement speed threshold cannot be negative.");
+        }
+
+        var windowStart = StartedAt;
+        var windowEnd = EndedAt ?? LastTelemetryAt;
+        var wasCompleted = Status == TripStatuses.Completed;
+        var orderedRecords = telemetryRecords
+            .Where(record => record.DeviceTimestamp >= windowStart && record.DeviceTimestamp <= windowEnd)
+            .OrderBy(record => record.DeviceTimestamp)
+            .ThenBy(record => record.Id.Value)
+            .ToArray();
+
+        if (orderedRecords.Length == 0)
+        {
+            throw new ArgumentException("At least one telemetry record is required to recalculate a trip.", nameof(telemetryRecords));
+        }
+
+        foreach (var record in orderedRecords)
+        {
+            EnsureBelongsToTripVehicle(record);
+        }
+
+        routePoints.Clear();
+        DistanceMeters = 0;
+        RoutePointCount = 0;
+
+        var firstRecord = orderedRecords[0];
+        var lastRecord = orderedRecords[^1];
+        var lastMovingRecord = orderedRecords.LastOrDefault(IsMoving);
+
+        StartTelemetryRecordId = firstRecord.Id;
+        StartedAt = firstRecord.DeviceTimestamp;
+        LastTelemetryRecordId = lastRecord.Id;
+        LastTelemetryAt = lastRecord.DeviceTimestamp;
+        LastMovementAt = lastMovingRecord?.DeviceTimestamp ?? firstRecord.DeviceTimestamp;
+        EndTelemetryRecordId = wasCompleted ? lastRecord.Id : null;
+        EndedAt = wasCompleted ? lastRecord.DeviceTimestamp : null;
+        Status = wasCompleted ? TripStatuses.Completed : TripStatuses.Active;
+
+        foreach (var record in orderedRecords)
+        {
+            TryAppendRoutePoint(record);
+        }
+
+        bool IsMoving(TelemetryRecord telemetryRecord)
+        {
+            if (telemetryRecord.SpeedKph >= movementSpeedThresholdKph)
+            {
+                return true;
+            }
+
+            return telemetryRecord.IgnitionOn == true
+                && telemetryRecord.SpeedKph is > 0;
+        }
+    }
+
     public bool ApplyTelemetry(TelemetryRecord telemetryRecord, bool isMoving)
     {
         ArgumentNullException.ThrowIfNull(telemetryRecord);

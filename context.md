@@ -75,8 +75,8 @@
 - Reports UI is implemented at protected route `/reports` with vehicle group/date filters, Apply/Reset controls, summary cards over current preview rows, a vehicle activity preview table, and a vehicle activity CSV export action.
 - Vehicle activity CSV export is implemented at authenticated `GET /api/reports/vehicle-activity.csv`; it returns one row per authorized active vehicle with active driver, latest status/timestamps, and trip aggregates for the requested period.
 - Vehicle activity report duration is clipped to the requested period; distance uses stored trip route points for in-window route segments when possible and falls back to stored full-trip distance when period route points are too sparse.
-- Trip recalculation foundation is implemented at authenticated `POST /api/trips/{tripId}/recalculate`; it reuses trip detail authorization, writes a `Trip.RecalculationRequested` audit record, and returns the current trip detail.
-- Trip replay/mutation from telemetry history is not implemented yet; recalculation currently does not rewrite trip rows, route points, distance, duration, or status.
+- Trip recalculation is implemented at authenticated `POST /api/trips/{tripId}/recalculate`; it reuses trip detail authorization, writes a `Trip.RecalculationRequested` audit record, reloads telemetry for the stored trip time window, rebuilds route points and derived distance/timing on the existing trip, persists the mutation, and returns updated trip detail.
+- Trip recalculation does not split, merge, or create trips across adjacent telemetry windows.
 - Latest vehicle state status rules cover moving, idle, stopped, offline, and unknown.
 - Out-of-order telemetry is stored in telemetry history but does not regress latest vehicle state.
 - Live tracking APIs are implemented at `GET /api/live/vehicles`, `GET /api/live/vehicles/{vehicleId}`, and `GET /api/live/vehicles/{vehicleId}/trail`.
@@ -143,8 +143,10 @@
 - Slice 36 geofence boundary debounce adds persistent pending transition state to `fleety.geofence_vehicle_states`; boundary changes must remain changed for the configured debounce window before `GeofenceEntered`/`GeofenceExited` rows are persisted.
 - The default geofence transition debounce window is 60 seconds. A zero-second option preserves immediate transition behavior for tests.
 - Slice 36 verification passes with `.artifacts\release-bin-slice36\`: Release build succeeds with 0 warnings and full Release suite passes 389/389 tests.
+- Slice 37 trip recalculation replay adds persisted-trip loading, bounded telemetry replay, route-point rebuilding, distance/timing mutation, and updated detail responses for `POST /api/trips/{tripId}/recalculate`.
+- Slice 37 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 394/394 tests.
 - Notifications, alert assignment/notes/escalation, active schedule evaluation, non-geofence rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is real trip replay/mutation recalculation, dedicated report aggregates, notification delivery, alert assignment/notes/escalation, or non-geofence alert rule evaluation.
+- Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, non-geofence alert rule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

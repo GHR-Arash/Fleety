@@ -4,8 +4,11 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Auditing;
 using Fleety.Application.Authorization;
+using Fleety.Application.Telemetry;
 using Fleety.Application.Trips;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -190,8 +193,17 @@ public sealed class TripsEndpointTests
     public async Task Recalculate_ReturnsCurrentTripDetail()
     {
         var organizationId = OrganizationId.New();
-        var trip = NewTripRow(organizationId.Value, Guid.NewGuid(), plateNumber: "RECALC-1");
-        await using var app = CreateAuthenticatedApp(new InMemoryTripHistoryRepository([trip]));
+        var vehicleGroupId = Guid.NewGuid();
+        var vehicleId = VehicleId.New();
+        var start = NewTelemetry(organizationId, vehicleId, DateTimeOffset.UtcNow.AddMinutes(-30), 35.6892, 51.3890);
+        var end = NewTelemetry(organizationId, vehicleId, start.DeviceTimestamp.AddMinutes(10), 35.6940, 51.4020);
+        var persistedTrip = new Trip(TripId.New(), start);
+        persistedTrip.ApplyTelemetry(end, isMoving: true);
+        var trip = NewTripRow(persistedTrip, vehicleGroupId, "RECALC-1");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryTripHistoryRepository([trip]),
+            tripRepository: new InMemoryTripRepository([persistedTrip]),
+            telemetryRepository: new InMemoryTelemetryRecordRepository([start, end]));
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value);
 
@@ -223,9 +235,19 @@ public sealed class TripsEndpointTests
     public async Task Recalculate_WritesAuditRecord()
     {
         var organizationId = OrganizationId.New();
-        var trip = NewTripRow(organizationId.Value, Guid.NewGuid());
+        var vehicleGroupId = Guid.NewGuid();
+        var vehicleId = VehicleId.New();
+        var start = NewTelemetry(organizationId, vehicleId, DateTimeOffset.UtcNow.AddMinutes(-30), 35.6892, 51.3890);
+        var end = NewTelemetry(organizationId, vehicleId, start.DeviceTimestamp.AddMinutes(10), 35.6940, 51.4020);
+        var persistedTrip = new Trip(TripId.New(), start);
+        persistedTrip.ApplyTelemetry(end, isMoving: true);
+        var trip = NewTripRow(persistedTrip, vehicleGroupId);
         var audit = new CapturingAuditWriter();
-        await using var app = CreateAuthenticatedApp(new InMemoryTripHistoryRepository([trip]), audit);
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryTripHistoryRepository([trip]),
+            audit,
+            new InMemoryTripRepository([persistedTrip]),
+            new InMemoryTelemetryRecordRepository([start, end]));
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value);
 
@@ -240,7 +262,9 @@ public sealed class TripsEndpointTests
 
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
         InMemoryTripHistoryRepository tripHistoryRepository,
-        IAuditWriter? auditWriter = null)
+        IAuditWriter? auditWriter = null,
+        ITripRepository? tripRepository = null,
+        ITelemetryRecordRepository? telemetryRepository = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -257,6 +281,10 @@ public sealed class TripsEndpointTests
 
                     services.RemoveAll<ITripHistoryRepository>();
                     services.AddSingleton<ITripHistoryRepository>(tripHistoryRepository);
+                    services.RemoveAll<ITripRepository>();
+                    services.AddSingleton<ITripRepository>(tripRepository ?? new InMemoryTripRepository([]));
+                    services.RemoveAll<ITelemetryRecordRepository>();
+                    services.AddSingleton<ITelemetryRecordRepository>(telemetryRepository ?? new InMemoryTelemetryRecordRepository([]));
                     services.RemoveAll<IAuditWriter>();
                     services.AddSingleton(auditWriter ?? NullAuditWriter.Instance);
                 });
@@ -302,6 +330,47 @@ public sealed class TripsEndpointTests
             1200,
             3);
     }
+
+    private static TripHistoryReadModel NewTripRow(
+        Trip trip,
+        Guid vehicleGroupId,
+        string plateNumber = "TRIP-1") =>
+        new(
+            trip.Id.Value,
+            trip.OrganizationId.Value,
+            trip.VehicleId.Value,
+            vehicleGroupId,
+            plateNumber,
+            trip.DriverId?.Value,
+            trip.DriverId is null ? null : "Driver One",
+            trip.Status,
+            trip.StartTelemetryRecordId.Value,
+            trip.EndTelemetryRecordId?.Value,
+            trip.LastTelemetryRecordId.Value,
+            trip.StartedAt,
+            trip.EndedAt,
+            trip.LastTelemetryAt,
+            trip.DistanceMeters,
+            trip.RoutePointCount);
+
+    private static TelemetryRecord NewTelemetry(
+        OrganizationId organizationId,
+        VehicleId vehicleId,
+        DateTimeOffset timestamp,
+        double latitude,
+        double longitude) =>
+        new(
+            TelemetryRecordId.New(),
+            organizationId,
+            vehicleId,
+            TrackingDeviceId.New(),
+            Guid.NewGuid().ToString("N"),
+            timestamp,
+            timestamp.AddSeconds(1),
+            latitude,
+            longitude,
+            speedKph: 42,
+            ignitionOn: true);
 
     private sealed class TestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -405,4 +474,102 @@ public sealed class TripsEndpointTests
     }
 
     private sealed record CapturedAuditRecord(string Action, string TargetType, Guid TargetId);
+
+    private sealed class InMemoryTripRepository(IEnumerable<Trip> trips) : ITripRepository
+    {
+        private readonly List<Trip> trips = trips.ToList();
+
+        public Task<Trip?> GetByIdAsync(
+            OrganizationId organizationId,
+            TripId tripId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(trips.SingleOrDefault(trip =>
+                trip.OrganizationId == organizationId
+                && trip.Id == tripId));
+        }
+
+        public Task<Trip?> GetActiveByVehicleAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(trips.SingleOrDefault(trip =>
+                trip.OrganizationId == organizationId
+                && trip.VehicleId == vehicleId
+                && trip.IsActive));
+        }
+
+        public Task AddAsync(Trip trip, CancellationToken cancellationToken)
+        {
+            trips.Add(trip);
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class InMemoryTelemetryRecordRepository(IEnumerable<TelemetryRecord> records)
+        : ITelemetryRecordRepository
+    {
+        private readonly List<TelemetryRecord> records = records.ToList();
+
+        public Task AddAsync(TelemetryRecord telemetryRecord, CancellationToken cancellationToken)
+        {
+            records.Add(telemetryRecord);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> ExistsByIdempotencyKeyAsync(
+            OrganizationId organizationId,
+            TrackingDeviceId trackingDeviceId,
+            string idempotencyKey,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(records.Any(record =>
+                record.OrganizationId == organizationId
+                && record.TrackingDeviceId == trackingDeviceId
+                && record.IdempotencyKey == idempotencyKey));
+        }
+
+        public Task<IReadOnlyCollection<TelemetryRecord>> ListByVehicleAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken)
+        {
+            var result = records
+                .Where(record => record.OrganizationId == organizationId && record.VehicleId == vehicleId)
+                .OrderByDescending(record => record.DeviceTimestamp)
+                .ToArray();
+
+            return Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(result);
+        }
+
+        public Task<IReadOnlyCollection<TelemetryRecord>> ListByVehicleTimeRangeAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            DateTimeOffset from,
+            DateTimeOffset to,
+            CancellationToken cancellationToken)
+        {
+            var result = records
+                .Where(record =>
+                    record.OrganizationId == organizationId
+                    && record.VehicleId == vehicleId
+                    && record.DeviceTimestamp >= from
+                    && record.DeviceTimestamp <= to)
+                .OrderBy(record => record.DeviceTimestamp)
+                .ToArray();
+
+            return Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(result);
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+    }
 }

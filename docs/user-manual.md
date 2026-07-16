@@ -13,7 +13,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Live tracking UI, APIs, MapLibre map, and SignalR updates
 - Trip history UI and APIs
 - Trip CSV export
-- Trip recalculation request endpoint
+- Trip recalculation endpoint
 - Reports UI
 - Vehicle activity CSV export
 - Geofence management UI and APIs
@@ -23,7 +23,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
-Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation request actions are audit logged internally. There is no user-facing audit log page yet.
+Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation actions are audit logged internally. There is no user-facing audit log page yet.
 
 ## Local Setup
 
@@ -193,7 +193,7 @@ The route endpoint returns ordered stored route points with timestamp, coordinat
 
 `GET /api/trips/export.csv` supports the same filters and returns a CSV attachment for the authorized trip rows. CSV timestamps are ISO-8601 UTC/offset values.
 
-`POST /api/trips/{tripId}/recalculate` records an audited recalculation request and returns the current authorized trip detail. This endpoint does not rewrite trip rows, route points, distance, duration, or status yet; telemetry replay and mutation semantics are deferred.
+`POST /api/trips/{tripId}/recalculate` records an audited recalculation request, replays stored telemetry inside the current trip time window, rebuilds the existing trip route points and derived distance/timing fields, and returns the updated authorized trip detail. It does not split, merge, or create trips.
 
 Vehicle activity report endpoint:
 
@@ -376,4 +376,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Notifications, alert assignment/notes/escalation, non-geofence alert rule evaluation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
+- Notifications, alert assignment/notes/escalation, non-geofence alert rule evaluation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance

@@ -99,6 +99,35 @@ public sealed class TripTests
         Assert.Equal(stop.DeviceTimestamp, trip.EndedAt);
     }
 
+    [Fact]
+    public void RecalculateFromTelemetry_RebuildsRoutePointsAndDistance()
+    {
+        var start = NewTelemetryRecord(latitude: 35.6892, longitude: 51.3890);
+        var end = NewTelemetryRecord(
+            start.OrganizationId,
+            start.VehicleId,
+            start.DeviceTimestamp.AddMinutes(10),
+            latitude: 35.7000,
+            longitude: 51.4100);
+        var missed = NewTelemetryRecord(
+            start.OrganizationId,
+            start.VehicleId,
+            start.DeviceTimestamp.AddMinutes(5),
+            latitude: 35.6950,
+            longitude: 51.4000);
+        var trip = new Trip(TripId.New(), start);
+        trip.ApplyTelemetry(end, isMoving: true);
+        var originalDistance = trip.DistanceMeters;
+
+        trip.RecalculateFromTelemetry([end, missed, start]);
+
+        Assert.Equal(3, trip.RoutePointCount);
+        Assert.Equal([start.Id, missed.Id, end.Id], trip.RoutePoints.Select(point => point.SourceTelemetryRecordId));
+        Assert.True(trip.DistanceMeters > originalDistance);
+        Assert.Equal(end.Id, trip.LastTelemetryRecordId);
+        Assert.Equal(end.DeviceTimestamp, trip.LastTelemetryAt);
+    }
+
     private static TelemetryRecord NewTelemetryRecord(
         double latitude = 35.6892,
         double longitude = 51.3890) =>
