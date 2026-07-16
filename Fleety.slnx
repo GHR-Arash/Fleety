@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fleety.Application/Fleety.Application.csproj" />
+    <Project Path="src/Fleety.Domain/Fleety.Domain.csproj" />
+    <Project Path="src/Fleety.Infrastructure/Fleety.Infrastructure.csproj" />
+    <Project Path="src/Fleety.Ingestion/Fleety.Ingestion.csproj" />
+    <Project Path="src/Fleety.Processing/Fleety.Processing.csproj" />
+    <Project Path="src/Fleety.Web/Fleety.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fleety.Application.Tests/Fleety.Application.Tests.csproj" />
+    <Project Path="tests/Fleety.Domain.Tests/Fleety.Domain.Tests.csproj" />
+    <Project Path="tests/Fleety.E2E.Tests/Fleety.E2E.Tests.csproj" />
+    <Project Path="tests/Fleety.Infrastructure.Tests/Fleety.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Fleety.Ingestion.Tests/Fleety.Ingestion.Tests.csproj" />
+    <Project Path="tests/Fleety.Processing.Tests/Fleety.Processing.Tests.csproj" />
+  </Folder>
+</Solution>

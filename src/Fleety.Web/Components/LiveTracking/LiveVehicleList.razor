@@ -1,0 +1,43 @@
+@using Fleety.Application.LiveTracking
+
+<section class="panel live-list-panel">
+    <div class="panel-title-row">
+        <h2>Vehicles</h2>
+        <span class="count">@Vehicles.Count</span>
+    </div>
+
+    @if (IsLoading)
+    {
+        <p class="empty-text">Loading live vehicles.</p>
+    }
+    else if (Vehicles.Count == 0)
+    {
+        <p class="empty-text">No vehicles match the current filters.</p>
+    }
+    else
+    {
+        <div class="live-vehicle-list">
+            @foreach (var vehicle in Vehicles)
+            {
+                <LiveVehicleListItem
+                    Vehicle="vehicle"
+                    IsSelected="@(vehicle.VehicleId == SelectedVehicleId)"
+                    OnSelected="OnSelected" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleSummaryDto> Vehicles { get; set; } = [];
+
+    [Parameter]
+    public Guid? SelectedVehicleId { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnSelected { get; set; }
+}

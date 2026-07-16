@@ -1,0 +1,269 @@
+@page "/alerts"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Fleety.Application.Alerts
+@using Fleety.Application.Fleet
+@using Fleety.Domain.Alerts
+@inject AlertListService AlertListService
+@inject AlertActionService AlertActionService
+@inject VehicleGroupService VehicleGroupService
+@inject VehicleService VehicleService
+
+<PageTitle>Alerts</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Alerts</h1>
+            <p>Review geofence alerts and move them through acknowledgement and resolution.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="panel">
+        <div class="panel-title-row">
+            <h2>Alert workflow</h2>
+            <span class="count">@alerts.Count</span>
+        </div>
+
+        <div class="form-grid">
+            <label>
+                Status
+                <select @bind="status" data-testid="alerts-status-filter">
+                    <option value="">All statuses</option>
+                    <option value="@AlertStatuses.Open">Open</option>
+                    <option value="@AlertStatuses.Acknowledged">Acknowledged</option>
+                    <option value="@AlertStatuses.Resolved">Resolved</option>
+                </select>
+            </label>
+            <label>
+                Vehicle group
+                <select @bind="vehicleGroupIdText" data-testid="alerts-vehicle-group-filter">
+                    <option value="">All groups</option>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <option value="@group.Id">@group.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Vehicle
+                <select @bind="vehicleIdText" data-testid="alerts-vehicle-filter">
+                    <option value="">All vehicles</option>
+                    @foreach (var vehicle in vehicles)
+                    {
+                        <option value="@vehicle.Id">@vehicle.PlateNumber</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Source
+                <select @bind="sourceType" data-testid="alerts-source-filter">
+                    <option value="">All sources</option>
+                    <option value="@AlertSourceTypes.GeofenceEvent">Geofence event</option>
+                </select>
+            </label>
+            <label>
+                From
+                <input type="date" @bind="fromDate" data-testid="alerts-from-filter" />
+            </label>
+            <label>
+                To
+                <input type="date" @bind="toDate" data-testid="alerts-to-filter" />
+            </label>
+        </div>
+
+        <div class="form-actions">
+            <button type="button" class="primary-button" @onclick="LoadAlertsAsync" disabled="@isLoading">Apply</button>
+            <button type="button" class="secondary-button" @onclick="ClearFiltersAsync" disabled="@isLoading">Reset</button>
+        </div>
+
+        @if (isLoading)
+        {
+            <p class="empty-text">Loading alerts...</p>
+        }
+        else if (alerts.Count == 0)
+        {
+            <p class="empty-text">No alerts match the current filters.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" data-testid="alerts-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Severity</th>
+                            <th>Alert</th>
+                            <th>Vehicle</th>
+                            <th>Group</th>
+                            <th>Geofence</th>
+                            <th>Occurred</th>
+                            <th>Location</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var alert in alerts)
+                        {
+                            <tr @key="alert.AlertId">
+                                <td>@alert.Status</td>
+                                <td>@alert.Severity</td>
+                                <td>@alert.Title</td>
+                                <td>@alert.Vehicle.PlateNumber</td>
+                                <td>@VehicleGroupName(alert.Vehicle.VehicleGroupId)</td>
+                                <td>@(alert.Geofence?.Name ?? "None")</td>
+                                <td>@alert.OccurredAt.ToLocalTime().ToString("g")</td>
+                                <td>@FormatCoordinates(alert.Latitude, alert.Longitude)</td>
+                                <td>
+                                    <div class="row-actions">
+                                        @if (alert.Status == AlertStatuses.Open)
+                                        {
+                                            <button type="button"
+                                                    class="secondary-button"
+                                                    data-testid="alerts-acknowledge"
+                                                    @onclick="() => AcknowledgeAsync(alert.AlertId)"
+                                                    disabled="@isLoading">Acknowledge</button>
+                                        }
+                                        @if (alert.Status != AlertStatuses.Resolved)
+                                        {
+                                            <button type="button"
+                                                    class="secondary-button"
+                                                    data-testid="alerts-resolve"
+                                                    @onclick="() => ResolveAsync(alert.AlertId)"
+                                                    disabled="@isLoading">Resolve</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</main>
+
+@code {
+    private List<AlertDto> alerts = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private List<VehicleDto> vehicles = [];
+    private string? status = AlertStatuses.Open;
+    private string? vehicleGroupIdText;
+    private string? vehicleIdText;
+    private string? sourceType;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            vehicles = (await VehicleService.ListActiveAsync()).ToList();
+            await LoadAlertsAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Alerts could not be loaded: {exception.Message}";
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadAlertsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            alerts = (await AlertListService.ListAsync(new(
+                string.IsNullOrWhiteSpace(status) ? null : status,
+                ParseGuid(vehicleGroupIdText),
+                ParseGuid(vehicleIdText),
+                string.IsNullOrWhiteSpace(sourceType) ? null : sourceType,
+                ToStartOfDay(fromDate),
+                ToEndOfDay(toDate),
+                100))).ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Alerts could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        status = null;
+        vehicleGroupIdText = null;
+        vehicleIdText = null;
+        sourceType = null;
+        fromDate = null;
+        toDate = null;
+        await LoadAlertsAsync();
+    }
+
+    private async Task AcknowledgeAsync(Guid alertId)
+    {
+        var result = await AlertActionService.AcknowledgeAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
+    private async Task ResolveAsync(Guid alertId)
+    {
+        var result = await AlertActionService.ResolveAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
+    private string VehicleGroupName(Guid vehicleGroupId)
+    {
+        return vehicleGroups.FirstOrDefault(group => group.Id == vehicleGroupId)?.Name ?? "Unknown group";
+    }
+
+    private static Guid? ParseGuid(string? value)
+    {
+        return Guid.TryParse(value, out var parsed) ? parsed : null;
+    }
+
+    private static DateTimeOffset? ToStartOfDay(DateTime? value)
+    {
+        return value is null ? null : new DateTimeOffset(value.Value.Date, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset? ToEndOfDay(DateTime? value)
+    {
+        return value is null
+            ? null
+            : new DateTimeOffset(value.Value.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+    }
+
+    private static string FormatCoordinates(double? latitude, double? longitude)
+    {
+        return latitude is null || longitude is null
+            ? "Unknown"
+            : string.Create(CultureInfo.InvariantCulture, $"{latitude.Value:F6}, {longitude.Value:F6}");
+    }
+}

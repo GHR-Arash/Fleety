@@ -1,0 +1,135 @@
+@page "/vehicle-groups"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Fleet
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Vehicle Groups</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Vehicle Groups</h1>
+            <p>Manage fleet visibility boundaries for the current organization.</p>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <div class="panel">
+            <h2>Create Group</h2>
+
+            <EditForm Model="form" OnValidSubmit="CreateGroupAsync" FormName="create-vehicle-group">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>Name</span>
+                    <InputText class="input" @bind-Value="form.Name" />
+                </label>
+
+                <label class="field">
+                    <span>Description</span>
+                    <InputTextArea class="input" @bind-Value="form.Description" />
+                </label>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="form-error">@errorMessage</p>
+                }
+
+                <button class="primary-button" type="submit" disabled="@isSaving">
+                    @(isSaving ? "Creating" : "Create")
+                </button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Groups</h2>
+                <span class="count">@groups.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading groups.</p>
+            }
+            else if (groups.Count == 0)
+            {
+                <p class="empty-text">No vehicle groups yet.</p>
+            }
+            else
+            {
+                <div class="data-list">
+                    @foreach (var group in groups)
+                    {
+                        <article class="list-row" @key="group.Id">
+                            <div>
+                                <strong>@group.Name</strong>
+                                @if (!string.IsNullOrWhiteSpace(group.Description))
+                                {
+                                    <p>@group.Description</p>
+                                }
+                            </div>
+                            <span class="status-pill">@group.Status</span>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly VehicleGroupForm form = new();
+    private List<VehicleGroupDto> groups = [];
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGroupsAsync();
+    }
+
+    private async Task CreateGroupAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = await VehicleGroupService.CreateAsync(new(form.Name, form.Description));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            form.Name = string.Empty;
+            form.Description = null;
+            await LoadGroupsAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task LoadGroupsAsync()
+    {
+        isLoading = true;
+        groups = (await VehicleGroupService.ListAsync()).ToList();
+        isLoading = false;
+    }
+
+    private sealed class VehicleGroupForm
+    {
+        [Required]
+        [StringLength(120)]
+        public string Name { get; set; } = string.Empty;
+
+        [StringLength(500)]
+        public string? Description { get; set; }
+    }
+}

@@ -1,0 +1,248 @@
+@page "/reports"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Fleety.Application.Fleet
+@using Fleety.Application.Reports
+@inject VehicleGroupService VehicleGroupService
+@inject VehicleActivityReportService VehicleActivityReportService
+
+<PageTitle>Reports</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Reports</h1>
+            <p>Export operational reports for authorized vehicles and groups.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="panel">
+        <div class="panel-title-row">
+            <h2>Vehicle activity</h2>
+        </div>
+        <div class="form-grid">
+            <label>
+                Vehicle group
+                <select @bind="vehicleGroupIdText" data-testid="reports-vehicle-group-filter">
+                    <option value="">All groups</option>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <option value="@group.Id">@group.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                From
+                <input type="date" @bind="fromDate" data-testid="reports-from-filter" />
+            </label>
+            <label>
+                To
+                <input type="date" @bind="toDate" data-testid="reports-to-filter" />
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="primary-button" @onclick="LoadReportAsync" disabled="@isLoading">Apply</button>
+            <button type="button" class="secondary-button" @onclick="ClearFiltersAsync" disabled="@isLoading">Reset</button>
+            <a class="secondary-button export-link"
+               href="@VehicleActivityExportUrl"
+               data-testid="reports-vehicle-activity-export-csv">Vehicle Activity CSV</a>
+        </div>
+
+        <div class="report-summary" data-testid="vehicle-activity-summary">
+            <div class="live-summary-item">
+                <span>Vehicles shown</span>
+                <strong data-testid="report-summary-vehicles">@rows.Count</strong>
+            </div>
+            <div class="live-summary-item">
+                <span>Active trips</span>
+                <strong data-testid="report-summary-active-trips">@TotalActiveTrips</strong>
+            </div>
+            <div class="live-summary-item">
+                <span>Completed trips</span>
+                <strong data-testid="report-summary-completed-trips">@TotalCompletedTrips</strong>
+            </div>
+            <div class="live-summary-item">
+                <span>Total distance</span>
+                <strong data-testid="report-summary-distance">@FormatDistance(TotalDistanceMeters)</strong>
+            </div>
+            <div class="live-summary-item">
+                <span>Total duration</span>
+                <strong data-testid="report-summary-duration">@FormatDuration(TotalDurationSeconds)</strong>
+            </div>
+        </div>
+
+        <h2 class="section-subtitle">Preview</h2>
+        @if (isLoading)
+        {
+            <p class="empty-text">Loading vehicle activity...</p>
+        }
+        else if (rows.Count == 0)
+        {
+            <p class="empty-text">No vehicle activity matches the current filters.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" data-testid="vehicle-activity-preview-table">
+                    <thead>
+                        <tr>
+                            <th>Vehicle</th>
+                            <th>Driver</th>
+                            <th>Status</th>
+                            <th>Trips</th>
+                            <th>Distance</th>
+                            <th>Duration</th>
+                            <th>Route points</th>
+                            <th>Last telemetry</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            <tr @key="row.VehicleId">
+                                <td>@row.PlateNumber</td>
+                                <td>@(row.ActiveDriverName ?? "Unassigned")</td>
+                                <td>@row.LatestStatus</td>
+                                <td>@FormatTripCounts(row)</td>
+                                <td>@FormatDistance(row.DistanceMeters)</td>
+                                <td>@FormatDuration(row.DurationSeconds)</td>
+                                <td>@row.RoutePointCount</td>
+                                <td>@(row.LastTelemetryAt?.ToLocalTime().ToString("g") ?? "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</main>
+
+@code {
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private List<VehicleActivityReportRow> rows = [];
+    private string? vehicleGroupIdText;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    private int TotalActiveTrips => rows.Sum(row => row.ActiveTripCount);
+
+    private int TotalCompletedTrips => rows.Sum(row => row.CompletedTripCount);
+
+    private double TotalDistanceMeters => rows.Sum(row => row.DistanceMeters);
+
+    private double TotalDurationSeconds => rows.Sum(row => row.DurationSeconds);
+
+    private string VehicleActivityExportUrl
+    {
+        get
+        {
+            var parameters = new List<(string Name, string Value)>();
+            AddQueryParameter(parameters, "vehicleGroupId", vehicleGroupIdText);
+            AddQueryParameter(parameters, "from", ToStartOfDay(fromDate)?.ToString("O", CultureInfo.InvariantCulture));
+            AddQueryParameter(parameters, "to", ToEndOfDay(toDate)?.ToString("O", CultureInfo.InvariantCulture));
+            AddQueryParameter(parameters, "limit", "500");
+
+            return "/api/reports/vehicle-activity.csv?"
+                + string.Join("&", parameters.Select(parameter =>
+                    $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"));
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            await LoadReportAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Reports could not be loaded: {exception.Message}";
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadReportAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            rows = (await VehicleActivityReportService.ListAsync(new(
+                ParseGuid(vehicleGroupIdText),
+                ToStartOfDay(fromDate),
+                ToEndOfDay(toDate),
+                500))).ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Vehicle activity could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        vehicleGroupIdText = null;
+        fromDate = null;
+        toDate = null;
+        await LoadReportAsync();
+    }
+
+    private static Guid? ParseGuid(string? value)
+    {
+        return Guid.TryParse(value, out var parsed) ? parsed : null;
+    }
+
+    private static DateTimeOffset? ToStartOfDay(DateTime? value)
+    {
+        return value is null ? null : new DateTimeOffset(value.Value.Date, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset? ToEndOfDay(DateTime? value)
+    {
+        return value is null
+            ? null
+            : new DateTimeOffset(value.Value.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+    }
+
+    private static void AddQueryParameter(List<(string Name, string Value)> parameters, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            parameters.Add((name, value));
+        }
+    }
+
+    private static string FormatTripCounts(VehicleActivityReportRow row)
+    {
+        return $"{row.TripCount} ({row.CompletedTripCount} done, {row.ActiveTripCount} active)";
+    }
+
+    private static string FormatDistance(double meters)
+    {
+        return meters >= 1000
+            ? $"{meters / 1000:F1} km"
+            : $"{meters:F0} m";
+    }
+
+    private static string FormatDuration(double seconds)
+    {
+        var duration = TimeSpan.FromSeconds(seconds);
+        return duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours}h {duration.Minutes}m"
+            : $"{duration.Minutes}m {duration.Seconds}s";
+    }
+}

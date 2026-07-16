@@ -1,0 +1,876 @@
+Below is a pragmatic product specification suitable as input for product, design, and development agents.
+
+# Fleet Management Solution
+
+## Product Specification
+
+## 1. Product Vision
+
+Build a fleet management platform that helps organizations monitor vehicles, drivers, trips, operational status, and fleet performance from one application.
+
+The central capability is **Live Tracking**, allowing dispatchers and fleet managers to see the current location, movement, and status of every connected vehicle on a map.
+
+The solution should initially focus on operational visibility and gradually expand into safety, maintenance, cost management, and optimization.
+
+---
+
+## 2. Product Goals
+
+The platform must help fleet operators:
+
+* Know where every vehicle is.
+* Know whether a vehicle is moving, stopped, offline, or idle.
+* View current and historical trips.
+* Detect important operational events.
+* Assign vehicles and drivers.
+* Respond quickly to delays, incidents, and unauthorized activity.
+* Measure fleet utilization and performance.
+* Reduce fuel, maintenance, and operational costs.
+
+---
+
+## 3. Primary Actors
+
+### Fleet Manager
+
+Responsible for overall fleet performance.
+
+Needs to:
+
+* Manage vehicles and drivers.
+* Monitor fleet activity.
+* Review performance and utilization.
+* Configure alerts and operational rules.
+* Access reports.
+
+### Dispatcher
+
+Responsible for daily fleet operations.
+
+Needs to:
+
+* Track vehicles live.
+* Find the nearest available vehicle.
+* Monitor active trips.
+* Contact drivers.
+* Respond to delays and exceptions.
+
+### Driver
+
+Operates an assigned vehicle.
+
+Needs to:
+
+* View assigned jobs or trips.
+* Share location and vehicle status.
+* Receive instructions.
+* Report incidents or vehicle problems.
+
+### Maintenance Manager
+
+Responsible for vehicle condition and servicing.
+
+Needs to:
+
+* Track mileage and engine hours.
+* Schedule maintenance.
+* receive service reminders.
+* Record repairs and inspections.
+
+### System Administrator
+
+Responsible for platform configuration.
+
+Needs to:
+
+* Manage organizations and users.
+* Configure roles and permissions.
+* Manage devices and integrations.
+* Review system activity and audit records.
+
+### Tracking Device or Mobile Application
+
+An external system that sends:
+
+* GPS coordinates.
+* Speed.
+* Heading.
+* Timestamp.
+* Ignition status.
+* Odometer.
+* Device status.
+* Optional telemetry information.
+
+---
+
+## 4. Core Product Modules
+
+## 4.1 Live Tracking
+
+Live Tracking is the primary feature of the platform.
+
+### Features
+
+* Display all active vehicles on an interactive map.
+* Update vehicle positions in near real time.
+* Show vehicle direction and movement.
+* Cluster vehicles when the map is zoomed out.
+* Search by vehicle, driver, plate number, or device ID.
+* Filter vehicles by:
+
+  * Moving.
+  * Stopped.
+  * Idle.
+  * Offline.
+  * Available.
+  * Assigned.
+  * Vehicle group.
+* Select a vehicle to view:
+
+  * Current location.
+  * Driver.
+  * Speed.
+  * Heading.
+  * Ignition status.
+  * Last update time.
+  * Current trip.
+  * Today’s distance.
+  * Device connectivity.
+* Follow a selected vehicle as it moves.
+* Display the recent movement trail.
+* Show location age such as “updated 20 seconds ago.”
+* Automatically identify stale or offline devices.
+* Open the vehicle’s historical activity from the live map.
+
+### Vehicle Status Rules
+
+A vehicle may have one of the following operational statuses:
+
+* **Moving:** ignition on and speed above the configured threshold.
+* **Idle:** ignition on but vehicle remains stationary beyond the configured duration.
+* **Stopped:** ignition off and vehicle is not moving.
+* **Offline:** no telemetry received within the configured timeout.
+* **Unknown:** insufficient telemetry to determine status.
+
+### Acceptance Criteria
+
+* The map displays all vehicles the user is authorized to view.
+* New positions appear without manually refreshing the page.
+* Selecting a vehicle displays its latest known information.
+* Offline vehicles are visually distinguishable from active vehicles.
+* Users can search and filter vehicles.
+* The displayed timestamp represents the telemetry timestamp, not only the server receipt time.
+* Users can identify when a location is stale.
+
+---
+
+## 4.2 Vehicle Management
+
+### Features
+
+* Register a vehicle.
+* Edit vehicle information.
+* Deactivate or archive a vehicle.
+* Assign a vehicle to a group.
+* Attach a tracking device.
+* Assign a current driver.
+* Store:
+
+  * Plate number.
+  * VIN.
+  * Manufacturer.
+  * Model.
+  * Production year.
+  * Vehicle type.
+  * Fuel type.
+  * Odometer.
+  * Engine hours.
+  * Capacity.
+  * Operational status.
+* Upload vehicle documents.
+* Record registration and insurance expiry dates.
+* View vehicle activity summary.
+
+### Acceptance Criteria
+
+* Every vehicle has a unique identifier within its organization.
+* A tracking device cannot be actively assigned to multiple vehicles.
+* Archived vehicles are excluded from active fleet views.
+* Historical data remains available after a vehicle is archived.
+
+---
+
+## 4.3 Driver Management
+
+### Features
+
+* Create and manage driver profiles.
+* Store contact information.
+* Store license number and expiry date.
+* Assign drivers to vehicles.
+* Maintain driver assignment history.
+* Set driver status:
+
+  * Available.
+  * On duty.
+  * Off duty.
+  * Suspended.
+* View driver trips and events.
+* Upload licenses and supporting documents.
+* Notify managers before license expiration.
+
+### Acceptance Criteria
+
+* A driver can be assigned to only one active vehicle assignment at a time unless explicitly allowed.
+* Assignment history records start and end times.
+* Expired or suspended drivers can be blocked from new assignments.
+
+---
+
+## 4.4 Trips and History
+
+A trip represents a meaningful period of vehicle movement.
+
+### Features
+
+* Automatically detect trip start and end.
+* Display active trips.
+* View completed trips.
+* Show trip route on the map.
+* Display:
+
+  * Start location.
+  * End location.
+  * Start time.
+  * End time.
+  * Duration.
+  * Distance.
+  * Maximum speed.
+  * Average speed.
+  * Idle duration.
+  * Driver.
+  * Vehicle.
+* Replay a trip chronologically.
+* Filter trips by vehicle, driver, date, and group.
+* Export trip history.
+
+### Trip Detection
+
+A trip normally starts when:
+
+* Ignition changes to on, or
+* Movement exceeds a configured threshold.
+
+A trip normally ends when:
+
+* Ignition changes to off, and
+* The vehicle remains stationary for a configured duration.
+
+Trip detection rules must be configurable because telemetry devices provide different signals.
+
+### Acceptance Criteria
+
+* Trips are generated from incoming telemetry.
+* Users can inspect the route taken during a trip.
+* Trip distance is calculated consistently.
+* Temporary GPS gaps do not automatically create duplicate trips.
+* Corrected or recalculated trips retain an audit history.
+
+---
+
+## 4.5 Geofences
+
+A geofence is a virtual geographic boundary.
+
+### Features
+
+* Create circular geofences.
+* Create polygon geofences.
+* Name and categorize geofences.
+* Configure active schedules.
+* Assign geofences to vehicle groups.
+* Detect:
+
+  * Vehicle entered geofence.
+  * Vehicle exited geofence.
+  * Vehicle remained inside too long.
+  * Vehicle remained outside an allowed area.
+* Display geofences on the live map.
+* View geofence event history.
+
+### Acceptance Criteria
+
+* Entry and exit events are generated only when a vehicle crosses the boundary.
+* GPS noise near the boundary does not generate excessive duplicate events.
+* Geofence rules can apply to selected vehicles or groups.
+* Each event contains the vehicle, location, timestamp, and geofence.
+
+---
+
+## 4.6 Alerts and Events
+
+### Initial Alert Types
+
+* Vehicle offline.
+* Overspeed.
+* Excessive idling.
+* Geofence entry.
+* Geofence exit.
+* Unauthorized movement.
+* Ignition outside working hours.
+* Maintenance due.
+* Driver license expiry.
+* Vehicle document expiry.
+* Tracking device battery low.
+* Telemetry data invalid or delayed.
+
+### Features
+
+* Configure alert rules.
+* Apply rules to vehicles or groups.
+* Configure thresholds and schedules.
+* Deliver notifications through:
+
+  * In-app notifications.
+  * Email.
+  * Webhook.
+  * Optional SMS or push notification.
+* Acknowledge alerts.
+* Assign alerts to users.
+* Add resolution notes.
+* Mark alerts as resolved.
+* Escalate unresolved alerts.
+
+### Acceptance Criteria
+
+* Each alert records the triggering rule and source telemetry.
+* Duplicate alerts are suppressed within a configurable period.
+* Users can distinguish active, acknowledged, and resolved alerts.
+* Alert delivery failures are recorded and retryable.
+
+---
+
+## 4.7 Maintenance Management
+
+### Features
+
+* Define service plans based on:
+
+  * Date.
+  * Odometer.
+  * Engine hours.
+* Create maintenance tasks.
+* Schedule inspections.
+* Record service completion.
+* Record parts, labor, provider, and cost.
+* Track vehicle downtime.
+* Notify responsible users before service becomes due.
+* Mark vehicles as unavailable during maintenance.
+* View maintenance history.
+
+### Acceptance Criteria
+
+* Maintenance due dates update as telemetry odometer values change.
+* Completed maintenance resets or advances the relevant service interval.
+* Historical maintenance records cannot be silently deleted.
+* Vehicles under maintenance are identifiable in dispatch views.
+
+---
+
+## 4.8 Fleet Dashboard
+
+### Key Metrics
+
+* Total vehicles.
+* Moving vehicles.
+* Idle vehicles.
+* Stopped vehicles.
+* Offline vehicles.
+* Active trips.
+* Alerts requiring attention.
+* Distance traveled today.
+* Total idle time.
+* Vehicles requiring maintenance.
+* Vehicle utilization.
+* Driver activity.
+
+### Acceptance Criteria
+
+* Dashboard metrics respect organization and user permissions.
+* Metrics link to the underlying vehicles, trips, or alerts.
+* Users can select a date range where appropriate.
+* Dashboard values are derived from the same data used by detailed views.
+
+---
+
+## 4.9 Reports
+
+### Initial Reports
+
+* Vehicle activity report.
+* Trip report.
+* Distance report.
+* Idle time report.
+* Overspeed report.
+* Offline device report.
+* Geofence event report.
+* Driver activity report.
+* Vehicle utilization report.
+* Maintenance due report.
+* Maintenance cost report.
+
+### Features
+
+* Filter by date range.
+* Filter by vehicle, driver, and group.
+* Export to CSV.
+* Schedule recurring report delivery in a later release.
+
+---
+
+## 4.10 Organization and Access Management
+
+The platform must support multiple organizations.
+
+### Features
+
+* Create organizations.
+* Invite users.
+* Assign roles.
+* Limit access by vehicle group.
+* Deactivate users.
+* Record administrative changes.
+* Support configurable organization settings.
+
+### Default Roles
+
+* Organization Administrator.
+* Fleet Manager.
+* Dispatcher.
+* Maintenance Manager.
+* Driver.
+* Read-Only Viewer.
+
+### Acceptance Criteria
+
+* Users cannot access another organization’s data.
+* Authorization is enforced on the server.
+* Users can only view permitted vehicles and groups.
+* Important administrative changes are recorded in an audit log.
+
+---
+
+## 5. Main User Flows
+
+## 5.1 Track a Vehicle
+
+1. Dispatcher opens the live tracking page.
+2. The system displays authorized vehicles.
+3. Dispatcher searches for a vehicle or driver.
+4. Dispatcher selects the vehicle.
+5. The system displays the latest location and operational status.
+6. Dispatcher follows the vehicle or opens its current trip.
+
+## 5.2 Investigate an Alert
+
+1. An alert rule detects an event.
+2. The platform creates an alert.
+3. Responsible users receive a notification.
+4. A dispatcher opens the alert.
+5. The system displays the vehicle, event, location, and related telemetry.
+6. Dispatcher acknowledges the alert.
+7. Dispatcher records the action taken.
+8. Dispatcher resolves the alert.
+
+## 5.3 Review a Historical Trip
+
+1. Fleet manager selects a vehicle.
+2. Fleet manager chooses a date.
+3. The platform displays recorded trips.
+4. Fleet manager selects a trip.
+5. The system shows the route, duration, distance, speed, and events.
+6. Fleet manager exports or shares the result if needed.
+
+## 5.4 Assign a Driver
+
+1. Dispatcher selects an available vehicle.
+2. Dispatcher selects an available driver.
+3. Dispatcher creates the assignment.
+4. The platform stores the assignment start time.
+5. New trips are associated with the driver.
+6. When the assignment ends, the platform records the end time.
+
+---
+
+## 6. Core Domain Model
+
+### Organization
+
+Represents a fleet-owning customer.
+
+### User
+
+Represents a person who can access the platform.
+
+### Vehicle
+
+Represents a physical fleet asset.
+
+### Driver
+
+Represents a person who operates vehicles.
+
+### Tracking Device
+
+Represents the device or application sending telemetry.
+
+### Driver Assignment
+
+Connects a driver to a vehicle for a defined period.
+
+### Telemetry Record
+
+Contains raw or normalized vehicle data at a point in time.
+
+Typical fields:
+
+* Vehicle ID.
+* Device ID.
+* Timestamp.
+* Latitude.
+* Longitude.
+* Speed.
+* Heading.
+* Altitude.
+* Ignition.
+* Odometer.
+* Engine hours.
+* Accuracy.
+* Additional sensor values.
+
+### Vehicle State
+
+Contains the latest known state of a vehicle.
+
+### Trip
+
+Represents a detected journey.
+
+### Geofence
+
+Represents a geographic boundary.
+
+### Event
+
+Represents a detected operational occurrence.
+
+### Alert Rule
+
+Defines when an event should create an alert.
+
+### Alert
+
+Represents an actionable operational exception.
+
+### Maintenance Plan
+
+Defines a recurring service requirement.
+
+### Maintenance Record
+
+Represents completed or scheduled maintenance.
+
+---
+
+## 7. Telemetry Processing
+
+The system must separate raw device protocols from the normalized fleet domain.
+
+### Processing Flow
+
+1. Receive telemetry from a device, gateway, API, or message broker.
+2. Authenticate the telemetry source.
+3. Validate the message.
+4. Map the device message into a normalized telemetry model.
+5. Store the raw or normalized telemetry.
+6. Update the vehicle’s latest state.
+7. Publish the new state to live tracking clients.
+8. Evaluate trip detection.
+9. Evaluate geofences.
+10. Evaluate event and alert rules.
+11. Update operational metrics.
+
+### Required Characteristics
+
+* Idempotent message processing.
+* Support for messages arriving out of order.
+* Clear distinction between device timestamp and server receipt timestamp.
+* Configurable device adapters.
+* Ability to replay telemetry when processing logic changes.
+* Isolation of invalid telemetry.
+* Monitoring for delayed or missing data.
+
+---
+
+## 8. High-Level Technical Architecture
+
+### Device and Integration Layer
+
+Supports:
+
+* GPS tracking devices.
+* MQTT.
+* HTTP APIs.
+* TCP-based device protocols.
+* Mobile tracking applications.
+* Third-party telematics providers.
+
+### Ingestion Layer
+
+Responsibilities:
+
+* Device authentication.
+* Protocol handling.
+* Message validation.
+* Message normalization.
+* Rate limiting.
+* Publishing telemetry to the processing pipeline.
+
+### Processing Layer
+
+Responsibilities:
+
+* Vehicle state calculation.
+* Trip detection.
+* Geofence evaluation.
+* Alert evaluation.
+* Telemetry enrichment.
+* Event generation.
+
+### Application Layer
+
+Responsibilities:
+
+* Vehicle management.
+* Driver management.
+* Dispatch operations.
+* Maintenance.
+* Reporting.
+* Organization and authorization.
+
+### Real-Time Delivery Layer
+
+Responsibilities:
+
+* Push vehicle state updates to connected clients.
+* Push active alerts.
+* Push trip status changes.
+* Manage subscriptions by organization and vehicle group.
+
+### Data Layer
+
+Suggested storage responsibilities:
+
+* Relational database for organizations, users, vehicles, drivers, trips, alerts, and maintenance.
+* Time-series storage for high-volume telemetry.
+* Cache for latest vehicle state.
+* Object storage for documents and exports.
+* Optional message broker for resilient telemetry processing.
+
+---
+
+## 9. Suggested .NET Architecture
+
+A practical implementation may use:
+
+* ASP.NET Core for APIs and application hosting.
+* PostgreSQL for transactional data.
+* TimescaleDB for telemetry and time-series queries.
+* SignalR for live vehicle updates.
+* MQTT or HTTP for initial device ingestion.
+* Background workers for telemetry processing.
+* Redis for caching latest vehicle state when scale requires it.
+* OpenTelemetry for logs, metrics, and traces.
+* Blazor or another web frontend for the operational application.
+
+Microsoft Orleans may be introduced for per-vehicle state and distributed processing when the required fleet size or processing complexity justifies it. It should not be mandatory for the initial MVP.
+
+---
+
+## 10. Non-Functional Requirements
+
+### Performance
+
+* Live vehicle updates should normally appear within five seconds of ingestion.
+* The live map should remain usable with at least 1,000 visible vehicles.
+* Common vehicle and trip queries should return within two seconds.
+* Report generation may run asynchronously for large datasets.
+
+### Scalability
+
+The architecture must support horizontal scaling of:
+
+* Telemetry ingestion.
+* Telemetry processing.
+* Real-time connections.
+* Alert evaluation.
+* Report generation.
+
+### Availability
+
+* Telemetry ingestion must tolerate temporary downstream failures.
+* Messages must not be silently lost.
+* Failed processing must support retries.
+* Device connections must automatically recover where possible.
+
+### Security
+
+* Encrypt traffic in transit.
+* Encrypt sensitive information at rest where appropriate.
+* Authenticate devices and users independently.
+* Enforce organization-level data isolation.
+* Apply role-based authorization.
+* Record security-sensitive actions.
+* Protect APIs against abuse and excessive telemetry rates.
+
+### Privacy
+
+* Location information must only be visible to authorized users.
+* Retention periods must be configurable.
+* Personal driver information must be access-controlled.
+* Data exports and deletions must follow applicable policies and regulations.
+
+### Observability
+
+The platform must expose:
+
+* Telemetry ingestion rate.
+* Processing delay.
+* Failed messages.
+* Connected devices.
+* Offline devices.
+* Active real-time clients.
+* Alert generation rate.
+* Database and queue health.
+
+---
+
+## 11. MVP Scope
+
+The first release should include:
+
+### Included
+
+* Organization and user management.
+* Role-based access control.
+* Vehicle management.
+* Driver management.
+* Tracking device registration.
+* MQTT or HTTP telemetry ingestion.
+* Normalized telemetry model.
+* Latest vehicle state.
+* Live map.
+* Moving, stopped, idle, and offline statuses.
+* Vehicle search and filtering.
+* Driver-to-vehicle assignment.
+* Automatic trip detection.
+* Trip history and route display.
+* Circular geofences.
+* Geofence entry and exit events.
+* Overspeed, idle, and offline alerts.
+* In-app alert management.
+* Basic dashboard.
+* CSV export.
+* Audit logging.
+
+### Excluded from MVP
+
+* Route optimization.
+* Job dispatch workflow.
+* Fuel card integration.
+* Advanced CAN bus diagnostics.
+* Camera and video telematics.
+* Predictive maintenance.
+* Driver mobile application.
+* Driver behavior scoring.
+* Electronic proof of delivery.
+* Billing and subscription management.
+* Complex polygon geofence editing.
+* AI-based fleet recommendations.
+
+---
+
+## 12. MVP Success Metrics
+
+* Percentage of active vehicles reporting location.
+* Median telemetry-to-map latency.
+* Number of daily active dispatchers.
+* Percentage of alerts acknowledged.
+* Average alert response time.
+* Percentage of trips successfully detected.
+* Number of offline devices identified.
+* Fleet manager retention.
+* Reduction in time spent locating vehicles.
+* Reduction in uninvestigated operational exceptions.
+
+---
+
+## 13. Delivery Roadmap
+
+## Phase 1: Fleet Visibility
+
+* Vehicles.
+* Drivers.
+* Devices.
+* Telemetry ingestion.
+* Latest state.
+* Live tracking.
+* Basic statuses.
+* Driver assignments.
+
+## Phase 2: Operational Intelligence
+
+* Trip detection.
+* Trip history.
+* Geofences.
+* Events.
+* Alerts.
+* Dashboard.
+* Reports.
+
+## Phase 3: Fleet Operations
+
+* Work orders.
+* Dispatch jobs.
+* Driver mobile application.
+* Route planning.
+* Estimated arrival times.
+* Customer tracking links.
+
+## Phase 4: Fleet Optimization
+
+* Driver behavior scoring.
+* Fuel analysis.
+* Maintenance planning.
+* Cost per vehicle.
+* Utilization analysis.
+* Predictive maintenance.
+* Anomaly detection.
+* Route optimization.
+
+---
+
+## 14. Product Principles
+
+* Live operational visibility comes first.
+* Users must understand fleet status at a glance.
+* Every alert must be explainable.
+* Raw device protocols must not leak into the product domain.
+* Historical data must remain traceable.
+* Configuration should be organization-specific.
+* The system should work with multiple tracking device providers.
+* Start with simple deterministic rules before introducing AI.
+* Build the MVP as a modular product, not as unnecessary microservices.
+* Optimize architecture only when fleet size and telemetry volume justify it.
+
+A strong next iteration would be to turn this into a feature-by-feature development specification with APIs, database schema, domain events, telemetry contracts, and acceptance tests.

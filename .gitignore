@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+.vscode/
+TestResults/
+.artifacts/
+**/.artifacts/
+*.user
+*.suo
+*.cache
+*.log
+appsettings.*.local.json
+!.gitignore

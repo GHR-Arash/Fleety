@@ -1,0 +1,31 @@
+@using Fleety.Application.LiveTracking
+
+@if (IsLoading)
+{
+    <p class="empty-text">Loading trail.</p>
+}
+else if (Trail.Count == 0)
+{
+    <p class="empty-text">No recent telemetry trail.</p>
+}
+else
+{
+    <div class="live-trail-list">
+        @foreach (var point in Trail)
+        {
+            <article class="live-trail-point" @key="point.TelemetryRecordId">
+                <strong>@point.DeviceTimestamp.ToLocalTime().ToString("HH:mm:ss")</strong>
+                <span>@LiveTrackingUiFormat.Coordinates(point.Latitude, point.Longitude)</span>
+                <small>@(point.SpeedKph?.ToString("0.0") ?? "-") kph</small>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleTrailPointDto> Trail { get; set; } = [];
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+}

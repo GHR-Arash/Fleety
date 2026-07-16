@@ -1,0 +1,68 @@
+@using Fleety.Application.Fleet
+
+<section class="live-filters" aria-label="Live tracking filters">
+    <label class="field">
+        <span>Search</span>
+        <input class="input" value="@Search" @oninput="OnSearchInput" placeholder="Plate, driver, device, make" />
+    </label>
+
+    <label class="field">
+        <span>Status</span>
+        <select class="input" value="@Status" @onchange="OnStatusInput">
+            <option value="">All statuses</option>
+            @foreach (var status in LiveTrackingUiFormat.Statuses)
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </label>
+
+    <label class="field">
+        <span>Group</span>
+        <select class="input" value="@(VehicleGroupId?.ToString() ?? string.Empty)" @onchange="OnGroupInput">
+            <option value="">All groups</option>
+            @foreach (var group in VehicleGroups)
+            {
+                <option value="@group.Id">@group.Name</option>
+            }
+        </select>
+    </label>
+</section>
+
+@code {
+    [Parameter]
+    public string? Search { get; set; }
+
+    [Parameter]
+    public string? Status { get; set; }
+
+    [Parameter]
+    public Guid? VehicleGroupId { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleGroupDto> VehicleGroups { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<string?> SearchChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> StatusChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> VehicleGroupIdChanged { get; set; }
+
+    private Task OnSearchInput(ChangeEventArgs args) =>
+        SearchChanged.InvokeAsync(args.Value?.ToString());
+
+    private Task OnStatusInput(ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString();
+        return StatusChanged.InvokeAsync(string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
+    private Task OnGroupInput(ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString();
+        return VehicleGroupIdChanged.InvokeAsync(Guid.TryParse(value, out var id) ? id : null);
+    }
+}

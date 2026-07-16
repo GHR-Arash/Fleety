@@ -1,0 +1,201 @@
+@using Fleety.Application.Trips
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="trip-map-panel" aria-label="Trip route map area">
+    <div class="trip-map-surface">
+        <div class="trip-map-canvas" @ref="mapElement" data-testid="trip-route-map"></div>
+
+        @if (!string.IsNullOrWhiteSpace(mapError))
+        {
+            <div class="trip-map-overlay">
+                <strong>Map unavailable</strong>
+                <span>@mapError</span>
+            </div>
+        }
+        else if (IsLoading)
+        {
+            <div class="trip-map-overlay">
+                <strong>Loading route</strong>
+                <span>Route points are being loaded.</span>
+            </div>
+        }
+        else if (Trip is null)
+        {
+            <div class="trip-map-overlay">
+                <strong>No trip selected</strong>
+                <span>Select a trip to view its route.</span>
+            </div>
+        }
+        else if (!HasMappableRoute)
+        {
+            <div class="trip-map-overlay">
+                <strong>No route geometry</strong>
+                <span>This trip has no stored route points with valid coordinates.</span>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private readonly TripRouteMapInterop mapInterop;
+    private ElementReference mapElement;
+    private bool isInitialized;
+    private bool updatePending = true;
+    private string? mapError;
+
+    public TripRouteMap()
+    {
+        mapInterop = new TripRouteMapInterop(() => JS);
+    }
+
+    [Parameter]
+    public TripDetailDto? Trip { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<TripRoutePointDto> RoutePoints { get; set; } = [];
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    private bool HasMappableRoute => RoutePoints.Any(point => IsCoordinate(point.Longitude, point.Latitude));
+
+    protected override void OnParametersSet()
+    {
+        updatePending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await mapInterop.InitializeAsync(mapElement);
+                isInitialized = true;
+            }
+            catch (JSException exception)
+            {
+                mapError = exception.Message;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+        }
+
+        if (!isInitialized || !updatePending)
+        {
+            return;
+        }
+
+        updatePending = false;
+
+        try
+        {
+            await mapInterop.UpdateAsync(ToMapState());
+            if (mapError is not null)
+            {
+                mapError = null;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (JSException exception)
+        {
+            mapError = exception.Message;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private TripRouteMapState ToMapState() =>
+        new(
+            Trip?.TripId,
+            Trip?.Vehicle.PlateNumber,
+            RoutePoints
+                .OrderBy(point => point.Sequence)
+                .Select(point => new TripRouteMapPoint(
+                    point.RoutePointId,
+                    point.Sequence,
+                    point.Latitude,
+                    point.Longitude,
+                    point.SpeedKph,
+                    point.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")))
+                .ToArray());
+
+    public async ValueTask DisposeAsync()
+    {
+        await mapInterop.DisposeAsync();
+    }
+
+    private static bool IsCoordinate(double longitude, double latitude)
+    {
+        return double.IsFinite(longitude)
+            && double.IsFinite(latitude)
+            && longitude is >= -180 and <= 180
+            && latitude is >= -90 and <= 90;
+    }
+
+    private sealed record TripRouteMapState(
+        Guid? TripId,
+        string? PlateNumber,
+        IReadOnlyList<TripRouteMapPoint> Points);
+
+    private sealed record TripRouteMapPoint(
+        Guid RoutePointId,
+        int Sequence,
+        double Latitude,
+        double Longitude,
+        double? SpeedKph,
+        string Timestamp);
+
+    private sealed class TripRouteMapInterop(Func<IJSRuntime> jsFactory) : IAsyncDisposable
+    {
+        internal const string ModulePath = "./Components/Trips/TripRouteMap.razor.js";
+        internal const string InitializeMethod = "initialize";
+        internal const string UpdateMethod = "update";
+        internal const string DisposeMethod = "dispose";
+
+        private IJSObjectReference? module;
+        private ElementReference element;
+        private bool hasElement;
+
+        private async ValueTask<IJSObjectReference> GetModuleAsync() =>
+            module ??= await jsFactory().InvokeAsync<IJSObjectReference>("import", ModulePath);
+
+        public async ValueTask InitializeAsync(ElementReference element)
+        {
+            this.element = element;
+            hasElement = true;
+            var jsModule = await GetModuleAsync();
+            await jsModule.InvokeVoidAsync(InitializeMethod, element);
+        }
+
+        public async ValueTask UpdateAsync(TripRouteMapState state)
+        {
+            if (module is null || !hasElement)
+            {
+                return;
+            }
+
+            await module.InvokeVoidAsync(UpdateMethod, element, state);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (module is not null)
+                {
+                    if (hasElement)
+                    {
+                        await module.InvokeVoidAsync(DisposeMethod, element);
+                    }
+
+                    await module.DisposeAsync();
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

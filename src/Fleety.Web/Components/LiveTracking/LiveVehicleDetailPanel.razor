@@ -1,0 +1,76 @@
+@using Fleety.Application.LiveTracking
+
+<section class="panel live-detail-panel">
+    <div class="panel-title-row">
+        <h2>Vehicle Detail</h2>
+        @if (Vehicle is not null)
+        {
+            <span class="status-pill @LiveTrackingUiFormat.StatusClass(Vehicle.Status)">@Vehicle.Status</span>
+        }
+    </div>
+
+    @if (IsLoading)
+    {
+        <p class="empty-text">Loading vehicle detail.</p>
+    }
+    else if (Vehicle is null)
+    {
+        <p class="empty-text">Select a vehicle to inspect its latest state.</p>
+    }
+    else
+    {
+        <div class="live-detail-grid">
+            <div>
+                <span>Plate</span>
+                <strong>@Vehicle.PlateNumber</strong>
+            </div>
+            <div>
+                <span>Location</span>
+                <strong>@LiveTrackingUiFormat.Coordinates(Vehicle.Latitude, Vehicle.Longitude)</strong>
+            </div>
+            <div>
+                <span>Speed</span>
+                <strong>@(Vehicle.SpeedKph?.ToString("0.0") ?? "-") kph</strong>
+            </div>
+            <div>
+                <span>Heading</span>
+                <strong>@(Vehicle.HeadingDegrees?.ToString("0") ?? "-")</strong>
+            </div>
+            <div>
+                <span>Driver</span>
+                <strong>@(Vehicle.Driver?.DisplayName ?? "No driver")</strong>
+            </div>
+            <div>
+                <span>Device</span>
+                <strong>@(Vehicle.Device?.ExternalDeviceId ?? "No device")</strong>
+            </div>
+            <div>
+                <span>Updated</span>
+                <strong>@LiveTrackingUiFormat.LastUpdate(Vehicle.DeviceTimestamp)</strong>
+            </div>
+            <div>
+                <span>Ignition</span>
+                <strong>@(Vehicle.IgnitionOn is null ? "-" : Vehicle.IgnitionOn.Value ? "On" : "Off")</strong>
+            </div>
+        </div>
+
+        <div class="live-trail-section">
+            <h3>Recent Trail</h3>
+            <LiveTrailList Trail="Trail" IsLoading="IsTrailLoading" />
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public LiveVehicleDetailDto? Vehicle { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleTrailPointDto> Trail { get; set; } = [];
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public bool IsTrailLoading { get; set; }
+}

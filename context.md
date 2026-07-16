@@ -1,0 +1,146 @@
+# Fleety Context
+
+## Product State
+
+- Fleety is planned as a fleet management platform centered on live vehicle tracking.
+- Primary MVP users are fleet managers, dispatchers, maintenance managers, organization administrators, and tracking devices/integrations.
+- MVP scope includes organizations, users, roles, vehicles, drivers, devices, telemetry ingestion, latest vehicle state, live map, statuses, driver assignments, trips, circle and polygon geofences, alerts, dashboard, CSV exports, and audit logging.
+- Excluded from MVP: route optimization, dispatch jobs, driver mobile app, fuel integrations, video telematics, predictive maintenance, driver scoring, proof of delivery, billing, advanced polygon editing tools such as snapping/undo/GeoJSON import, and AI recommendations.
+- Detailed implementation spec lives in `docs/fleety-mvp-spec.md`.
+- Concise user-facing usage documentation lives in `docs/user-manual.md` and should be updated whenever user-visible workflows, endpoints, or commands change.
+- Delivery roadmap lives in `docs/roadmap.md`.
+
+## Technical State
+
+- Phase 0 foundation is complete.
+- Workspace contains Phase 0 solution/project skeleton and specification artifacts.
+- A `.git` directory is visible, but `git status` reports this workspace is not a valid Git repository.
+- No `.codegraph/` index is present.
+- Target architecture in the spec is a modular .NET application using ASP.NET Core, Blazor/Razor Pages, PostgreSQL, SignalR, background processing, and optional TimescaleDB/MQTT as confirmed scope.
+- Source layout exists under `src/` with Domain, Application, Infrastructure, Ingestion, Processing, and Web projects.
+- Test layout exists under `tests/` with Domain, Application, Infrastructure, Ingestion, Processing, and E2E projects.
+- Implementation planning artifacts live in `tasks/plan.md`, `tasks/todo.md`, `tasks/phase-00-plan.md`, and `tasks/phase-00-todo.md`.
+- Phase 1 planning artifacts live in `tasks/phase-01-plan.md` and `tasks/phase-01-todo.md`.
+- Slice 02 Fleet Asset Registry has detailed planning artifacts in `tasks/slice-02-plan.md` and `tasks/slice-02-todo.md`.
+
+## Current Decisions
+
+- Live operational visibility comes first.
+- Build as a modular product, not initial microservices.
+- Keep raw device protocols separate from normalized domain telemetry.
+- Store both device timestamp and server receipt timestamp.
+- Enforce organization isolation and vehicle-group authorization server-side.
+- Deliver in phases: foundation, fleet visibility, trips/history, geofences/events, alerts, dashboard/reports/maintenance, hardening.
+- Initial UI decision is Blazor and Razor Pages.
+- Phase 1 uses HTTP telemetry ingestion first; MQTT is deferred.
+- Phase 1 uses PostgreSQL tables first; TimescaleDB is deferred.
+- First map provider is MapLibre with OpenStreetMap-compatible tiles.
+- Initial authentication provider is ASP.NET Core Identity.
+- Phase 1 Task 2 added organization persistence, Identity user/role foundation, request organization context, role constants, and a protected `/api/me` endpoint.
+- Phase 1 Task 3 / Slice 02 vehicle group work added organization-scoped vehicle group domain, EF mapping, application service/repository contract, EF repository, authenticated `/api/vehicle-groups` create/list/update APIs, and a basic protected Blazor page at `/vehicle-groups`.
+- Vehicle group API behavior is covered by integration tests; manual PostgreSQL-backed verification confirms `/dev/bootstrap`, `/dev/sign-in`, `/api/me`, `/vehicle-groups`, vehicle-group create, and vehicle-group list work locally.
+- Development sign-in/bootstrap planning artifacts live in `tasks/slice-02a-plan.md` and `tasks/slice-02a-todo.md`.
+- Slice 02A implementation added development bootstrap options, idempotent organization/role/admin seeding, Identity organization claims, `/dev/bootstrap`, `/dev/sign-in`, and `/dev/sign-out`.
+- Development startup uses console logging and Development-local Data Protection keys under `.artifacts/data-protection-keys` so local cookie auth works in restricted Windows environments.
+- Development sign-in disables cookie security-stamp validation until full production account/session management is introduced.
+- Slice 02 Task 5 vehicle registry implementation added vehicle domain, EF mapping, repository/service contracts, authenticated `/api/vehicles` create/list/detail/update/archive APIs, active plate uniqueness, archived-list exclusion, and automated tests.
+- Manual local vehicle verification is still pending; the current development database was created before the `vehicles` table existed, so refresh the local database or add migrations before checking it against PostgreSQL.
+- Slice 02B planning artifacts now live in `tasks/slice-02b-plan.md` and `tasks/slice-02b-todo.md`; they cover EF migration/schema path, PostgreSQL vehicle verification, and driver registry backend/API work.
+- Slice 02B execution added EF Core migrations, repo-local EF tooling via `.config/dotnet-tools.json` and `scripts/ef.ps1`, `NuGet.Config` for offline-tolerant restore, and migration history in the `fleety` schema.
+- Development bootstrap now calls `MigrateAsync` before seeding so it follows the migration-managed schema path.
+- Local PostgreSQL was reset to move from `EnsureCreated` schema to migration-managed schema, then migrations were applied.
+- Vehicle registry manual PostgreSQL verification is complete for create/detail/update/archive and active-list exclusion.
+- Driver registry implementation added driver domain, EF mapping, repository/service contracts, authenticated `/api/drivers` create/list/detail/update/status/archive APIs, active/suspended/archive status behavior, migrations, automated tests, and manual PostgreSQL verification.
+- Tracking device registry implementation added device domain, EF mapping, repository/service contracts, PBKDF2-SHA256 secret hashing, one-time plaintext secret create/rotation responses, authenticated `/api/devices` create/list/detail/status/rotate-secret APIs, migration, automated tests, and manual PostgreSQL verification.
+- Normal device DTOs never expose plaintext secrets or secret hashes.
+- Slice 02C artifacts live in `tasks/slice-02c-plan.md` and `tasks/slice-02c-todo.md`.
+- Driver/device assignment workflows are implemented with persisted `driver_assignments` and `device_assignments`, active uniqueness checks, explicit end-before-reassign behavior, authenticated assignment APIs, migration, automated tests, and manual PostgreSQL verification.
+- Slice 02D artifacts live in `tasks/slice-02d-plan.md` and `tasks/slice-02d-todo.md`.
+- Slice 02E asset registry UI is implemented with protected Blazor pages at `/vehicles`, `/drivers`, `/devices`, and `/assignments`, plus main navigation and shared registry styling.
+- UI smoke tests cover anonymous rejection and authenticated render for the new registry pages.
+- Administrative audit logging is implemented for vehicle group, vehicle, driver, tracking device, driver assignment, and device assignment write workflows.
+- Audit records are organization-scoped append-only rows in `fleety.audit_records` with actor user, action, target, occurrence time, and JSON metadata.
+- Audit metadata is whitelisted by workflow and device secret create/rotation audit tests verify plaintext secrets and hashes are not stored.
+- Local PostgreSQL verification applied `AddAuditRecords` and confirmed a real `/api/vehicle-groups` create wrote a `VehicleGroup.Created` audit row with organization and actor.
+- HTTP telemetry ingestion is implemented at `POST /api/ingestion/http/telemetry` using `Authorization: DeviceKey {secret}` and `Idempotency-Key`.
+- Accepted telemetry is persisted as append-only `fleety.telemetry_records` rows with organization, vehicle, tracking device, idempotency key, device timestamp, received timestamp, coordinates, optional metrics, and validation status.
+- Accepted telemetry also updates `fleety.latest_vehicle_states` through `Fleety.Processing`; the projection stores one row per organization/vehicle with last telemetry record, status, coordinates, speed, heading, ignition, timestamps, and stale flag.
+- Accepted telemetry also drives the Phase 2 online trip processor. Moving telemetry starts an active trip, valid coordinate telemetry appends route points, and stopped telemetry beyond the configured stop gap completes the trip.
+- Trips are persisted in `fleety.trips`; route points are persisted in `fleety.trip_route_points`.
+- Trip history read APIs are implemented at `GET /api/trips`, `GET /api/trips/{tripId}`, and `GET /api/trips/{tripId}/route`.
+- Trip history reads return authorized trip summaries/details and ordered route points; reads are authenticated, organization-scoped, and narrowed by vehicle-group claims when present.
+- Trip history UI is implemented at protected route `/trips` with group, vehicle, driver, status, and date filters plus a selected trip metrics, route map, and route-point detail view.
+- The `/trips` route map uses a Blazor JS interop component plus a collocated `TripRouteMap.razor.js` adapter. It serves MapLibre GL JS/CSS locally from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders the selected trip route polyline, and marks start/end points.
+- Trip CSV export is implemented at authenticated `GET /api/trips/export.csv`; it uses the same filters and authorization scope as trip history list reads and is available from `/trips`.
+- Reports UI is implemented at protected route `/reports` with vehicle group/date filters, Apply/Reset controls, summary cards over current preview rows, a vehicle activity preview table, and a vehicle activity CSV export action.
+- Vehicle activity CSV export is implemented at authenticated `GET /api/reports/vehicle-activity.csv`; it returns one row per authorized active vehicle with active driver, latest status/timestamps, and trip aggregates for the requested period.
+- Vehicle activity report duration is clipped to the requested period; distance uses stored trip route points for in-window route segments when possible and falls back to stored full-trip distance when period route points are too sparse.
+- Trip recalculation foundation is implemented at authenticated `POST /api/trips/{tripId}/recalculate`; it reuses trip detail authorization, writes a `Trip.RecalculationRequested` audit record, and returns the current trip detail.
+- Trip replay/mutation from telemetry history is not implemented yet; recalculation currently does not rewrite trip rows, route points, distance, duration, or status.
+- Latest vehicle state status rules cover moving, idle, stopped, offline, and unknown.
+- Out-of-order telemetry is stored in telemetry history but does not regress latest vehicle state.
+- Live tracking APIs are implemented at `GET /api/live/vehicles`, `GET /api/live/vehicles/{vehicleId}`, and `GET /api/live/vehicles/{vehicleId}/trail`.
+- Live tracking reads return active vehicles, latest state, active driver/device summaries, and recent telemetry trail; vehicles without telemetry appear as `Unknown`.
+- Live tracking reads are authenticated, organization-scoped, and narrowed by vehicle-group claims when present.
+- SignalR live tracking hub is implemented at `/hubs/live-tracking`.
+- Hub subscriptions support organization, vehicle group, and vehicle scopes; restricted users cannot join unrestricted organization-wide updates.
+- Accepted telemetry publishes `VehicleStateUpdated` after telemetry persistence and latest state projection complete.
+- Live tracking UI is implemented at protected route `/live` with status summary, search/status/group filters, vehicle list, MapLibre map panel, selected vehicle detail, and recent trail list.
+- The `/live` map uses a Blazor JS interop component plus a collocated `LiveMap.razor.js` adapter. It serves MapLibre GL JS/CSS locally from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders status-styled vehicle marker layers, highlights the selected vehicle, and renders the selected recent trail.
+- The `/live` page consumes `/hubs/live-tracking` through a collocated browser SignalR JS module. It serves the SignalR browser client locally from `wwwroot/vendor/signalr`, subscribes to organization updates, applies `VehicleStateUpdated` to the Blazor page state, refreshes selected detail/trail for selected vehicle updates, and shows connection state.
+- Device-key authentication verifies submitted secrets against stored PBKDF2-SHA256 hashes; user cookie auth is not required for telemetry.
+- Ingestion requires an active tracking device and active device-to-vehicle assignment; inactive devices return `403`, missing assignment returns `422`, duplicate idempotency keys return `409`.
+- Local PostgreSQL verification applied `AddTelemetryRecords`, posted telemetry through the real app, confirmed `202 Accepted`, confirmed duplicate `409 Conflict`, and confirmed one persisted telemetry row.
+- Slice 04 added `AddLatestVehicleStates`, applied it locally, and confirmed a real telemetry post returned `202 Accepted`; direct PostgreSQL row inspection was blocked by Docker pipe permissions after escalation was not approved.
+- Slice 05 runtime verification posted telemetry through the real app, then confirmed `/api/live/vehicles`, live detail, and trail endpoints returned the expected vehicle/status/trail data.
+- Slice 06 runtime verification confirmed authenticated SignalR negotiate returns `200` with a connection token.
+- Slice 07 automated verification passes: `dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-slice07\`, `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice07\`, and `dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice07\`.
+- Slice 07 scripted runtime probe was inconclusive under this Windows user: stale/default output returned `404` and the slice-output run did not become reachable before timeout while logging existing DPAPI key decrypt errors.
+- Slice 08 automated verification passes: `dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-slice08\`, `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice08\`, and `dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice08\`.
+- Slice 08 manual runtime probe was blocked by the same local DPAPI key decrypt warnings and PowerShell request issues under this Windows user; WebApplicationFactory render coverage passes.
+- Slice 09 automated verification passes: `dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-slice09\`, `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice09\`, and `dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-slice09\`.
+- Final Phase 1 verification passes: `dotnet restore Fleety.slnx`, `dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-phase01-final\`, and `dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-phase01-final\` all succeed. Final suite result is 183/183 tests passing.
+- Local PostgreSQL verification passes: `docker compose up -d postgres` reports `fleety-postgres` running, and `.\scripts\ef.ps1 database update --project src\Fleety.Infrastructure\Fleety.Infrastructure.csproj --startup-project src\Fleety.Web\Fleety.Web.csproj` reports the database is already up to date.
+- Final runtime check in Development mode confirms `/live` redirects unauthenticated users to `/dev/sign-in`, `/dev/bootstrap` returns local admin seed data, `/dev/sign-in` POST issues the Identity cookie, and signed-in `/live` returns `200 OK`. The scripted curl check sees Blazor import-map assets but does not execute the browser UI, so visual MapLibre tile rendering and no-refresh marker movement still need an interactive browser check.
+- Automated isolation evidence includes current-organization context tests, asset registry API/service organization scoping tests, live tracking API vehicle-group narrowing tests, SignalR user-access and subscription authorization tests, and UI anonymous-rejection smoke tests.
+- Phase 1 is implementation-complete; interactive browser verification confirmed the live map works after local SignalR and MapLibre assets were added.
+- Slice 11 trip detection foundation is implemented and verified with `.artifacts\release-bin-slice11\`: Release build passes; Domain 49/49, Processing 16/16, Infrastructure 20/20, and E2E 68/68 focused tests pass; local PostgreSQL applied `AddTrips`.
+- Slice 12 trip history APIs and UI are implemented and verified with `.artifacts\release-bin-slice12\`: Release build passes and full Release suite passes 208/208 tests.
+- Slice 13 trip route map UI is implemented with `TripRouteMap` and verified with `.artifacts\release-bin-slice13\`: Release build passes and full Release suite passes 209/209 tests. Runtime smoke confirms signed-in `/trips` returns `200`, trip map markup is present, the trip map JS module returns `200`, and the trip load error banner is absent.
+- Slice 14 trip CSV export is implemented with `TripCsvExportService`, `GET /api/trips/export.csv`, and a `/trips` export action. Verification passes with `.artifacts\release-bin-slice14\`: Release build succeeds, E2E Release passes 79/79, and full Release suite passes 218/218 tests.
+- Slice 15 vehicle activity CSV export is implemented with `VehicleActivityReportService`, `VehicleActivityReportRepository`, `GET /api/reports/vehicle-activity.csv`, and a `/trips` vehicle activity export action. Verification passes with `.artifacts\release-bin-slice15\`: Release build succeeds, E2E Release passes 84/84, and full Release suite passes 230/230 tests.
+- Slice 16 vehicle activity report correctness added direct relational repository coverage and fixed EF translation issues in the report query. Verification passes with `.artifacts\release-bin-slice16\`: Release build succeeds with 0 warnings, Infrastructure Release passes 25/25, and full Release suite passes 235/235 tests.
+- Slice 17 trip recalculation foundation adds `TripRecalculationService`, `POST /api/trips/{tripId}/recalculate`, and audit capture for recalculation requests. Verification passes with `.artifacts\release-bin-slice17\`: Release build succeeds with 0 warnings and full Release suite passes 243/243 tests.
+- Slice 18 reports entry point adds protected `/reports`, primary nav link, vehicle activity export controls, and removes the temporary vehicle activity export action from `/trips`. Verification passes with `.artifacts\release-bin-slice18\`: Release build succeeds with 0 warnings and full Release suite passes 246/246 tests.
+- Slice 19 vehicle activity report preview adds `VehicleActivityReportService.ListAsync` and renders preview rows on `/reports`. Verification passes with `.artifacts\release-bin-slice19\`: Release build succeeds with 0 warnings and full Release suite passes 249/249 tests.
+- Slice 20 historical activity dashboard cards add vehicles shown, active trips, completed trips, total distance, and total duration summaries to `/reports`. Verification passes with `.artifacts\release-bin-slice20\`: Release build succeeds with 0 warnings and full Release suite passes 249/249 tests.
+- Slice 21 vehicle activity report distance derives period distance from in-window route point segments when possible, with stored full-trip distance fallback for sparse period route data. Verification passes with `.artifacts\release-bin-slice21\`: Release build succeeds with 0 warnings and full Release suite passes 252/252 tests.
+- Slice 22 circular geofence foundation adds `Fleety.Domain.Geofences`, `GeofenceService`, EF persistence/migration for `geofences` and `geofence_vehicle_group_assignments`, and authenticated `/api/geofences` list/create/detail/update/status endpoints. Verification passes with `.artifacts\release-bin-slice22\`: Release build succeeds with 0 warnings and full Release suite passes 271/271 tests.
+- Slice 23 geofence event processing adds geofence vehicle state, entry/exit events, `GeofenceProcessor`, EF persistence/migration for `geofence_events` and `geofence_vehicle_states`, and accepted telemetry integration. First observation establishes inside/outside state without an event; later transitions emit entered/exited events; out-of-order telemetry is ignored for geofence state. Verification passes with `.artifacts\release-bin-slice23\`: Release build succeeds with 0 warnings and full Release suite passes 287/287 tests.
+- Slice 24 geofence event history reads add `GeofenceEventHistoryService`, `GeofenceEventCsvExportService`, EF event history projection, authenticated `GET /api/geofence-events`, and authenticated `GET /api/geofence-events/export.csv`. JSON and CSV share the same organization-scoped and vehicle-group-authorized query path. Verification passes with `.artifacts\release-bin-slice24\`: Release build succeeds with 0 warnings and full Release suite passes 304/304 tests.
+- Slice 25 geofence event history UI adds protected `/geofence-events`, vehicle group/vehicle/geofence/event type/date filters, event preview table, CSV export action, primary navigation, and UI smoke coverage. Verification passes with `.artifacts\release-bin-slice25\`: Release build succeeds with 0 warnings and full Release suite passes 307/307 tests.
+- Geofence migration metadata now includes `DbContext(typeof(FleetyDbContext))` so EF discovers and applies the manually added `AddGeofences` and `AddGeofenceEvents` migrations for local PostgreSQL.
+- Slice 26 geofence management UI adds protected `/geofences`, numeric circular geofence create/edit controls, vehicle-group assignment checkboxes, active/inactive status actions, primary navigation, and UI smoke coverage. Verification passes with `.artifacts\release-bin-slice26\`: Release build succeeds with 0 warnings and full Release suite passes 310/310 tests.
+- Slice 27 live-map circular geofence rendering adds active geofence loading on `/live`, a show/hide geofence overlay toggle, group-filtered geofence map state, MapLibre circular polygon overlays, labels, popups, and UI smoke coverage. Verification passes with `.artifacts\release-bin-slice27\`: Release build succeeds with 0 warnings and full Release suite passes 310/310 tests.
+- Slice 28 map-based circle geofence drawing/editing adds a dedicated `GeofenceEditorMap` to `/geofences`; users can click the MapLibre editor map to set center latitude/longitude, numeric center/radius inputs remain authoritative, and existing circular geofences render as context. Verification passes with `.artifacts\release-bin-slice28\`: Release build succeeds with 0 warnings and full Release suite passes 310/310 tests. Runtime smoke confirms signed-in `/geofences` returns `200`, editor map markup is present, and `GeofenceEditorMap.razor.js` is served.
+- Slice 29 polygon geofence backend foundation added polygon shape support, polygon vertices persisted in `fleety.geofence_polygon_vertices`, polygon create/update APIs, and polygon entry/exit processing before the later polygon UI slice.
+- Slice 29 verification passes with `.artifacts\release-bin-slice29\`: Release build succeeds with 0 warnings; Domain 79/79, Application 75/75, Infrastructure 34/34, Processing 24/24, Ingestion 5/5, and E2E 113/113 Release test projects pass individually. The solution-level Release test wrapper timed out before reporting in this environment.
+- Slice 30 polygon geofence UI and map rendering adds Circle/Polygon mode on `/geofences`, map click-to-add polygon vertices, vertex remove/clear controls, polygon create/update through `GeofenceService`, polygon context rendering in `GeofenceEditorMap`, and active polygon overlays on `/live`.
+- Slice 30 verification passes with `.artifacts\release-bin-slice30\`: Release build succeeds with 0 warnings and full Release suite passes. Runtime smoke confirms signed-in `/geofences` and `/live` return `200` and both map JS modules are served.
+- Slice 31 realtime geofence event publishing adds `GeofenceEventOccurred` on the existing `/hubs/live-tracking` hub, publishing persisted entered/exited events to organization, vehicle group, and vehicle groups after geofence processing succeeds.
+- `/live` now receives geofence realtime events through the same browser SignalR connection and shows a bounded recent geofence event feed. It also loads all active circle and polygon geofences for map overlays.
+- Slice 31 verification passes with `.artifacts\release-bin-slice31\`: Release build succeeds with 0 warnings and full Release suite passes 332/332. Runtime smoke confirms signed-in `/live` returns `200`, the geofence feed markup is present, and `LiveTracking.razor.js` serves the `GeofenceEventOccurred` handler.
+- Slice 32 geofence alert workflow foundation adds durable `fleety.alerts`, automatic open alert creation from persisted geofence entered/exited events, `/api/alerts` list/acknowledge/resolve endpoints, and protected `/alerts` UI.
+- Alert reads/actions are organization-scoped and vehicle-group-authorized; acknowledge/resolve actions write audit records.
+- Slice 32 verification passes with `.artifacts\release-bin-slice32\`: Release build succeeds with 0 warnings, full Release suite passes 348/348 tests, local PostgreSQL applies `AddAlerts`, and signed-in `/alerts` returns `200` with alert UI markup.
+- Slice 33 alert workflow hardening fixes alert read authorization to use the alert's stored vehicle-group context, maps invalid lifecycle transitions such as acknowledge-resolved to controlled API errors, and avoids audit records for repeated no-op acknowledge/resolve actions.
+- Slice 33 verification passes with `.artifacts\release-bin-slice33\`: Release build succeeds with 0 warnings and full Release suite passes 353/353 tests.
+- Configurable alert rules, notifications, alert assignment/notes/escalation, active schedule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is configurable alert rules/notifications, geofence hysteresis/debounce, real trip replay/mutation recalculation, or dedicated report aggregates.
+
+## Open Decisions
+
+- Production hosting provider.
+- Production map tile provider and commercial usage terms.
+- Whether external OIDC is needed in addition to ASP.NET Core Identity.
+- Exact backup, restore, and retention enforcement jobs.

@@ -1,0 +1,273 @@
+@using Fleety.Application.Geofences
+@using Fleety.Domain.Geofences
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="geofence-editor-map-panel" aria-label="Geofence editor map area">
+    <div class="geofence-editor-map-surface">
+        <div class="geofence-editor-map-canvas" @ref="mapElement" data-testid="geofence-editor-map"></div>
+
+        @if (!string.IsNullOrWhiteSpace(mapError))
+        {
+            <div class="geofence-editor-map-overlay">
+                <strong>Map unavailable</strong>
+                <span>@mapError</span>
+            </div>
+        }
+        else if (!HasDraftShape)
+        {
+            <div class="geofence-editor-map-overlay">
+                <strong>@EmptyStateTitle</strong>
+                <span>@EmptyStateText</span>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private readonly GeofenceEditorMapInterop mapInterop;
+    private DotNetObjectReference<GeofenceEditorMap>? dotNetReference;
+    private ElementReference mapElement;
+    private bool isInitialized;
+    private bool updatePending = true;
+    private string? mapError;
+
+    public GeofenceEditorMap()
+    {
+        mapInterop = new GeofenceEditorMapInterop(() => JS);
+    }
+
+    [Parameter]
+    public double? CenterLatitude { get; set; }
+
+    [Parameter]
+    public double? CenterLongitude { get; set; }
+
+    [Parameter]
+    public double? RadiusMeters { get; set; }
+
+    [Parameter]
+    public string ShapeType { get; set; } = GeofenceShapeTypes.Circle;
+
+    [Parameter]
+    public IReadOnlyCollection<GeofencePolygonVertexDto> PolygonVertices { get; set; } = [];
+
+    [Parameter]
+    public Guid? EditingGeofenceId { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<GeofenceDto> ContextGeofences { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<GeofenceMapCenterSelected> CenterSelected { get; set; }
+
+    private bool IsPolygonMode => ShapeType == GeofenceShapeTypes.Polygon;
+
+    private bool HasDraftShape => IsPolygonMode ? HasDraftPolygon : HasDraftCircle;
+
+    private bool HasDraftCircle =>
+        CenterLatitude is not null
+        && CenterLongitude is not null
+        && RadiusMeters is not null
+        && IsCoordinate(CenterLongitude.Value, CenterLatitude.Value)
+        && double.IsFinite(RadiusMeters.Value)
+        && RadiusMeters.Value > 0;
+
+    private bool HasDraftPolygon => ValidPolygonVertices.Count >= 2;
+
+    private IReadOnlyCollection<GeofencePolygonVertexDto> ValidPolygonVertices =>
+        PolygonVertices
+            .OrderBy(vertex => vertex.Sequence)
+            .Where(vertex => IsCoordinate(vertex.Longitude, vertex.Latitude))
+            .ToArray();
+
+    private string EmptyStateTitle => IsPolygonMode ? "Add polygon vertices" : "Choose a center";
+
+    private string EmptyStateText => IsPolygonMode
+        ? "Click the map to add vertices. Three or more vertices create the polygon area."
+        : "Click the map or enter coordinates to place the circular geofence.";
+
+    protected override void OnParametersSet()
+    {
+        updatePending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            dotNetReference = DotNetObjectReference.Create(this);
+            try
+            {
+                await mapInterop.InitializeAsync(mapElement, dotNetReference);
+                isInitialized = true;
+            }
+            catch (JSException exception)
+            {
+                mapError = exception.Message;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+        }
+
+        if (!isInitialized || !updatePending)
+        {
+            return;
+        }
+
+        updatePending = false;
+
+        try
+        {
+            await mapInterop.UpdateAsync(ToMapState());
+            if (mapError is not null)
+            {
+                mapError = null;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (JSException exception)
+        {
+            mapError = exception.Message;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnMapCenterSelected(double longitude, double latitude)
+    {
+        if (!IsCoordinate(longitude, latitude))
+        {
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            await CenterSelected.InvokeAsync(new GeofenceMapCenterSelected(latitude, longitude));
+            StateHasChanged();
+        });
+    }
+
+    private GeofenceEditorMapState ToMapState() =>
+        new(
+            HasDraftCircle
+                ? new GeofenceEditorDraftCircle(
+                    EditingGeofenceId,
+                    CenterLatitude!.Value,
+                    CenterLongitude!.Value,
+                    RadiusMeters!.Value)
+                : null,
+            IsPolygonMode
+                ? new GeofenceEditorDraftPolygon(
+                    EditingGeofenceId,
+                    ValidPolygonVertices)
+                : null,
+            ContextGeofences
+                .Where(geofence => geofence.Id != EditingGeofenceId)
+                .Select(geofence => new GeofenceEditorContextGeofence(
+                    geofence.Id,
+                    geofence.Name,
+                    geofence.ShapeType,
+                    geofence.Status,
+                    geofence.CenterLatitude,
+                    geofence.CenterLongitude,
+                    geofence.RadiusMeters,
+                    geofence.PolygonVertices
+                        .OrderBy(vertex => vertex.Sequence)
+                        .ToArray()))
+                .ToArray());
+
+    public async ValueTask DisposeAsync()
+    {
+        await mapInterop.DisposeAsync();
+        dotNetReference?.Dispose();
+    }
+
+    private static bool IsCoordinate(double longitude, double latitude)
+    {
+        return double.IsFinite(longitude)
+            && double.IsFinite(latitude)
+            && longitude is >= -180 and <= 180
+            && latitude is >= -90 and <= 90;
+    }
+
+    private sealed record GeofenceEditorMapState(
+        GeofenceEditorDraftCircle? Draft,
+        GeofenceEditorDraftPolygon? DraftPolygon,
+        IReadOnlyCollection<GeofenceEditorContextGeofence> ContextGeofences);
+
+    private sealed record GeofenceEditorDraftCircle(
+        Guid? GeofenceId,
+        double CenterLatitude,
+        double CenterLongitude,
+        double RadiusMeters);
+
+    private sealed record GeofenceEditorDraftPolygon(
+        Guid? GeofenceId,
+        IReadOnlyCollection<GeofencePolygonVertexDto> Vertices);
+
+    private sealed record GeofenceEditorContextGeofence(
+        Guid GeofenceId,
+        string Name,
+        string ShapeType,
+        string Status,
+        double? CenterLatitude,
+        double? CenterLongitude,
+        double? RadiusMeters,
+        IReadOnlyCollection<GeofencePolygonVertexDto> PolygonVertices);
+
+    private sealed class GeofenceEditorMapInterop(Func<IJSRuntime> jsFactory) : IAsyncDisposable
+    {
+        internal const string ModulePath = "./Components/Geofences/GeofenceEditorMap.razor.js";
+        internal const string InitializeMethod = "initialize";
+        internal const string UpdateMethod = "update";
+        internal const string DisposeMethod = "dispose";
+
+        private IJSObjectReference? module;
+        private ElementReference element;
+        private bool hasElement;
+
+        private async ValueTask<IJSObjectReference> GetModuleAsync() =>
+            module ??= await jsFactory().InvokeAsync<IJSObjectReference>("import", ModulePath);
+
+        public async ValueTask InitializeAsync(
+            ElementReference element,
+            DotNetObjectReference<GeofenceEditorMap> dotNetReference)
+        {
+            this.element = element;
+            hasElement = true;
+            var jsModule = await GetModuleAsync();
+            await jsModule.InvokeVoidAsync(InitializeMethod, element, dotNetReference);
+        }
+
+        public async ValueTask UpdateAsync(GeofenceEditorMapState state)
+        {
+            if (module is null || !hasElement)
+            {
+                return;
+            }
+
+            await module.InvokeVoidAsync(UpdateMethod, element, state);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (module is not null)
+                {
+                    if (hasElement)
+                    {
+                        await module.InvokeVoidAsync(DisposeMethod, element);
+                    }
+
+                    await module.DisposeAsync();
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

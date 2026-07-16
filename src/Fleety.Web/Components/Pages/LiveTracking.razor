@@ -1,0 +1,456 @@
+@page "/live"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Fleety.Application.Fleet
+@using Fleety.Application.Geofences
+@using Fleety.Application.LiveTracking
+@using Fleety.Domain.Geofences
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject LiveTrackingService LiveTrackingService
+@inject VehicleGroupService VehicleGroupService
+@inject GeofenceService GeofenceService
+@inject IJSRuntime JS
+
+<PageTitle>Live Tracking</PageTitle>
+
+<main class="app-shell live-shell">
+    <section class="page-header">
+        <div>
+            <h1>Live Tracking</h1>
+            <p>Monitor current vehicle state, filter the fleet, and inspect recent telemetry.</p>
+        </div>
+        <span class="live-connection-pill @ConnectionStatusClass" data-testid="live-connection-status">
+            @connectionStatus
+        </span>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <LiveTrackingSummary Vehicles="vehicles" />
+
+    <section class="panel live-control-panel">
+        <LiveTrackingFilters
+            Search="search"
+            Status="status"
+            VehicleGroupId="vehicleGroupId"
+            VehicleGroups="vehicleGroups"
+            SearchChanged="OnSearchChangedAsync"
+            StatusChanged="OnStatusChangedAsync"
+            VehicleGroupIdChanged="OnVehicleGroupChangedAsync" />
+        <label class="field">
+            <span>Map overlays</span>
+            <span>
+                <input type="checkbox"
+                       checked="@showGeofences"
+                       @onchange="OnShowGeofencesChanged"
+                       data-testid="live-geofences-toggle" />
+                Show geofences
+            </span>
+        </label>
+    </section>
+
+    <section class="panel live-geofence-events-panel" data-testid="live-geofence-events">
+        <div class="panel-title-row">
+            <h2>Recent geofence events</h2>
+            <span class="count">@recentGeofenceEvents.Count</span>
+        </div>
+        @if (recentGeofenceEvents.Count == 0)
+        {
+            <p class="empty-text">No geofence events received in this session.</p>
+        }
+        else
+        {
+            <div class="data-list compact-list">
+                @foreach (var geofenceEvent in recentGeofenceEvents)
+                {
+                    <article class="list-row">
+                        <div class="row-main">
+                            <strong>@FormatGeofenceEventType(geofenceEvent.EventType)</strong>
+                            <p>@geofenceEvent.GeofenceName (@geofenceEvent.GeofenceCategory)</p>
+                            <p>@(geofenceEvent.PlateNumber ?? "Unknown vehicle")</p>
+                        </div>
+                        <div class="live-row-meta">
+                            <span>@FormatTimestamp(geofenceEvent.OccurredAt)</span>
+                            <span>@FormatCoordinates(geofenceEvent.Latitude, geofenceEvent.Longitude)</span>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="live-layout">
+        <LiveVehicleList
+            Vehicles="FilteredVehicles"
+            SelectedVehicleId="selectedVehicleId"
+            IsLoading="isLoading"
+            OnSelected="SelectVehicleAsync" />
+
+        <LiveMap
+            Vehicles="FilteredVehicles"
+            Geofences="FilteredGeofences"
+            SelectedVehicleId="selectedVehicleId"
+            SelectedVehicle="selectedVehicle"
+            Trail="selectedTrail" />
+
+        <LiveVehicleDetailPanel
+            Vehicle="selectedVehicle"
+            Trail="selectedTrail"
+            IsLoading="isDetailLoading"
+            IsTrailLoading="isTrailLoading" />
+    </section>
+</main>
+
+@code {
+    private const int MaxRecentGeofenceEvents = 20;
+
+    private List<LiveVehicleSummaryDto> vehicles = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private List<GeofenceDto> geofences = [];
+    private List<GeofenceEventOccurred> recentGeofenceEvents = [];
+    private List<LiveVehicleTrailPointDto> selectedTrail = [];
+    private LiveVehicleDetailDto? selectedVehicle;
+    private Guid? selectedVehicleId;
+    private string? search;
+    private string? status;
+    private Guid? vehicleGroupId;
+    private bool isLoading = true;
+    private bool isDetailLoading;
+    private bool isTrailLoading;
+    private bool showGeofences = true;
+    private string? errorMessage;
+    private LiveRealtimeInterop? liveRealtime;
+    private DotNetObjectReference<LiveTracking>? liveRealtimeReference;
+    private string connectionStatus = "Connecting";
+
+    private IReadOnlyCollection<LiveVehicleSummaryDto> FilteredVehicles =>
+        vehicles.Where(MatchesFilters).ToArray();
+
+    private IReadOnlyCollection<GeofenceDto> FilteredGeofences =>
+        showGeofences
+            ? geofences.Where(MatchesGeofenceFilter).ToArray()
+            : [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await StartLiveConnectionAsync();
+        }
+    }
+
+    private string ConnectionStatusClass =>
+        connectionStatus.ToLowerInvariant() switch
+        {
+            "live" => "live-connection-live",
+            "reconnecting" => "live-connection-reconnecting",
+            "offline" => "live-connection-offline",
+            _ => "live-connection-connecting"
+        };
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            geofences = (await GeofenceService.ListAsync())
+                .Where(geofence => geofence.Status == GeofenceStatuses.Active)
+                .ToList();
+            vehicles = (await LiveTrackingService.ListVehiclesAsync(new LiveTrackingListRequest(null, null, null, 1000))).ToList();
+            await EnsureSelectedVehicleAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Live tracking data could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OnSearchChangedAsync(string? value)
+    {
+        search = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        await EnsureSelectedVehicleAsync();
+    }
+
+    private async Task OnStatusChangedAsync(string? value)
+    {
+        status = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        await EnsureSelectedVehicleAsync();
+    }
+
+    private async Task OnVehicleGroupChangedAsync(Guid? value)
+    {
+        vehicleGroupId = value;
+        await EnsureSelectedVehicleAsync();
+    }
+
+    private void OnShowGeofencesChanged(ChangeEventArgs args)
+    {
+        showGeofences = args.Value is true;
+    }
+
+    private async Task EnsureSelectedVehicleAsync()
+    {
+        var filtered = FilteredVehicles;
+        if (selectedVehicleId is not null && filtered.Any(vehicle => vehicle.VehicleId == selectedVehicleId.Value))
+        {
+            return;
+        }
+
+        var next = filtered.FirstOrDefault();
+        if (next is null)
+        {
+            selectedVehicleId = null;
+            selectedVehicle = null;
+            selectedTrail = [];
+            return;
+        }
+
+        await SelectVehicleAsync(next.VehicleId);
+    }
+
+    private async Task SelectVehicleAsync(Guid vehicleId)
+    {
+        selectedVehicleId = vehicleId;
+        selectedVehicle = null;
+        selectedTrail = [];
+        await LoadSelectedVehicleAsync(vehicleId, showLoading: true);
+    }
+
+    private async Task LoadSelectedVehicleAsync(Guid vehicleId, bool showLoading)
+    {
+        if (showLoading)
+        {
+            isDetailLoading = true;
+            isTrailLoading = true;
+        }
+
+        errorMessage = null;
+
+        try
+        {
+            var detailResult = await LiveTrackingService.GetVehicleAsync(vehicleId);
+            if (!detailResult.IsSuccess)
+            {
+                errorMessage = detailResult.Error?.Message;
+                return;
+            }
+
+            selectedVehicle = detailResult.Value;
+            var trailResult = await LiveTrackingService.ListTrailAsync(
+                vehicleId,
+                new LiveTrackingTrailRequest(100, null));
+
+            if (!trailResult.IsSuccess)
+            {
+                errorMessage = trailResult.Error?.Message;
+                return;
+            }
+
+            selectedTrail = trailResult.Value.ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Vehicle detail could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            if (showLoading)
+            {
+                isDetailLoading = false;
+                isTrailLoading = false;
+            }
+        }
+    }
+
+    private async Task StartLiveConnectionAsync()
+    {
+        try
+        {
+            connectionStatus = "Connecting";
+            liveRealtimeReference = DotNetObjectReference.Create(this);
+            liveRealtime = new LiveRealtimeInterop(JS);
+            await liveRealtime.InitializeAsync(liveRealtimeReference);
+        }
+        catch (Exception exception)
+        {
+            connectionStatus = "Offline";
+            errorMessage = $"Live updates could not be started: {exception.Message}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ApplyVehicleStateUpdateAsync(VehicleStateUpdated update)
+    {
+        if (!LiveVehicleStateUpdater.Apply(vehicles, update))
+        {
+            return;
+        }
+
+        if (selectedVehicleId == update.VehicleId)
+        {
+            await LoadSelectedVehicleAsync(update.VehicleId, showLoading: false);
+        }
+
+        await EnsureSelectedVehicleAsync();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnVehicleStateUpdated(VehicleStateUpdated update)
+    {
+        await InvokeAsync(() => ApplyVehicleStateUpdateAsync(update));
+    }
+
+    [JSInvokable]
+    public async Task OnGeofenceEventOccurred(GeofenceEventOccurred update)
+    {
+        await InvokeAsync(() =>
+        {
+            recentGeofenceEvents.Insert(0, update);
+            if (recentGeofenceEvents.Count > MaxRecentGeofenceEvents)
+            {
+                recentGeofenceEvents.RemoveRange(
+                    MaxRecentGeofenceEvents,
+                    recentGeofenceEvents.Count - MaxRecentGeofenceEvents);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    [JSInvokable]
+    public async Task OnLiveConnectionStatusChanged(string status, string? message)
+    {
+        await InvokeAsync(() =>
+        {
+            connectionStatus = status;
+            if (string.Equals(status, "Offline", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(message))
+            {
+                errorMessage = $"Live updates are offline: {message}";
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private bool MatchesFilters(LiveVehicleSummaryDto vehicle)
+    {
+        if (!string.IsNullOrWhiteSpace(status)
+            && !string.Equals(vehicle.Status, status, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (vehicleGroupId is not null && vehicle.VehicleGroupId != vehicleGroupId.Value)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return true;
+        }
+
+        return Contains(vehicle.PlateNumber, search)
+            || Contains(vehicle.Manufacturer, search)
+            || Contains(vehicle.Model, search)
+            || Contains(vehicle.Driver?.DisplayName, search)
+            || Contains(vehicle.Device?.ExternalDeviceId, search);
+    }
+
+    private bool MatchesGeofenceFilter(GeofenceDto geofence)
+    {
+        return vehicleGroupId is null || geofence.VehicleGroupIds.Contains(vehicleGroupId.Value);
+    }
+
+    private static bool Contains(string? value, string searchValue) =>
+        value?.Contains(searchValue, StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string FormatGeofenceEventType(string eventType) =>
+        eventType == GeofenceEventTypes.Entered
+            ? "Entered"
+            : eventType == GeofenceEventTypes.Exited
+                ? "Exited"
+                : eventType;
+
+    private static string FormatTimestamp(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
+    private static string FormatCoordinates(double latitude, double longitude) =>
+        $"{latitude:F6}, {longitude:F6}";
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (liveRealtime is not null && liveRealtimeReference is not null)
+            {
+                await liveRealtime.DisposeAsync(liveRealtimeReference);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        finally
+        {
+            if (liveRealtime is not null)
+            {
+                await liveRealtime.DisposeAsync();
+            }
+
+            liveRealtimeReference?.Dispose();
+        }
+    }
+
+    private sealed class LiveRealtimeInterop(IJSRuntime js) : IAsyncDisposable
+    {
+        internal const string ModulePath = "./Components/Pages/LiveTracking.razor.js";
+        internal const string InitializeMethod = "initialize";
+        internal const string DisposeMethod = "dispose";
+
+        private IJSObjectReference? module;
+
+        private async ValueTask<IJSObjectReference> GetModuleAsync() =>
+            module ??= await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
+
+        public async ValueTask InitializeAsync(DotNetObjectReference<LiveTracking> dotNetReference)
+        {
+            var jsModule = await GetModuleAsync();
+            await jsModule.InvokeVoidAsync(InitializeMethod, dotNetReference);
+        }
+
+        public async ValueTask DisposeAsync(DotNetObjectReference<LiveTracking> dotNetReference)
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync(DisposeMethod, dotNetReference);
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (module is not null)
+            {
+                await module.DisposeAsync();
+            }
+        }
+    }
+}

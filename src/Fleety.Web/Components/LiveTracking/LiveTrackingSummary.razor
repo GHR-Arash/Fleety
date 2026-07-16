@@ -1,0 +1,20 @@
+@using Fleety.Application.LiveTracking
+@using Fleety.Domain.Telemetry
+
+<section class="live-summary" aria-label="Fleet status summary">
+    @foreach (var status in LiveTrackingUiFormat.Statuses)
+    {
+        <div class="live-summary-item @LiveTrackingUiFormat.StatusClass(status)">
+            <span>@status</span>
+            <strong>@Count(status)</strong>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleSummaryDto> Vehicles { get; set; } = [];
+
+    private int Count(string status) =>
+        Vehicles.Count(vehicle => string.Equals(vehicle.Status, status, StringComparison.OrdinalIgnoreCase));
+}

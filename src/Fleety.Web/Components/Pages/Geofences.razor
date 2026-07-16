@@ -1,0 +1,554 @@
+@page "/geofences"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Fleety.Application.Common
+@using Fleety.Application.Fleet
+@using Fleety.Application.Geofences
+@using Fleety.Web.Components.Geofences
+@using Fleety.Domain.Geofences
+@inject GeofenceService GeofenceService
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Geofences</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Geofences</h1>
+            <p>Create circle or polygon geofences and assign them to vehicle groups.</p>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>@(editingGeofenceId is null ? "Create Geofence" : "Edit Geofence")</h2>
+                @if (editingGeofenceId is not null)
+                {
+                    <button class="secondary-button" type="button" @onclick="ResetForm">Cancel</button>
+                }
+            </div>
+
+            <EditForm Model="form" OnValidSubmit="SaveGeofenceAsync" FormName="geofence-management">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>Name</span>
+                    <InputText class="input" @bind-Value="form.Name" data-testid="geofences-name-input" />
+                </label>
+
+                <label class="field">
+                    <span>Category</span>
+                    <InputText class="input" @bind-Value="form.Category" data-testid="geofences-category-input" />
+                </label>
+
+                <div class="field">
+                    <span>Shape</span>
+                    <div class="segmented-control" data-testid="geofences-shape-selector">
+                        <label>
+                            <input type="radio"
+                                   name="geofence-shape"
+                                   checked="@(form.ShapeType == GeofenceShapeTypes.Circle)"
+                                   @onchange="() => SetShapeType(GeofenceShapeTypes.Circle)" />
+                            <span>Circle</span>
+                        </label>
+                        <label>
+                            <input type="radio"
+                                   name="geofence-shape"
+                                   checked="@(form.ShapeType == GeofenceShapeTypes.Polygon)"
+                                   @onchange="() => SetShapeType(GeofenceShapeTypes.Polygon)" />
+                            <span>Polygon</span>
+                        </label>
+                    </div>
+                </div>
+
+                @if (form.ShapeType == GeofenceShapeTypes.Circle)
+                {
+                    <div class="form-grid">
+                        <label class="field">
+                            <span>Latitude</span>
+                            <InputNumber class="input" @bind-Value="form.CenterLatitude" data-testid="geofences-latitude-input" />
+                        </label>
+                        <label class="field">
+                            <span>Longitude</span>
+                            <InputNumber class="input" @bind-Value="form.CenterLongitude" data-testid="geofences-longitude-input" />
+                        </label>
+                    </div>
+
+                    <label class="field">
+                        <span>Radius meters</span>
+                        <InputNumber class="input" @bind-Value="form.RadiusMeters" data-testid="geofences-radius-input" />
+                    </label>
+                }
+                else
+                {
+                    <div class="field" data-testid="geofences-polygon-vertices">
+                        <span>Polygon vertices</span>
+                        @if (form.PolygonVertices.Count == 0)
+                        {
+                            <p class="empty-text">Click the map to add at least three polygon vertices.</p>
+                        }
+                        else
+                        {
+                            <div class="data-list compact-list">
+                                @foreach (var vertex in form.PolygonVertices.OrderBy(vertex => vertex.Sequence))
+                                {
+                                    <div class="list-row compact-row" @key="vertex.Sequence">
+                                        <span>@VertexSummary(vertex)</span>
+                                        <button class="secondary-button" type="button" @onclick="() => RemovePolygonVertex(vertex.Sequence)">Remove</button>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        @if (form.PolygonVertices.Count is > 0 and < Geofence.MinimumPolygonVertexCount)
+                        {
+                            <p class="empty-text">Add @(Geofence.MinimumPolygonVertexCount - form.PolygonVertices.Count) more vertex/vertices to create a polygon.</p>
+                        }
+
+                        @if (form.PolygonVertices.Count > 0)
+                        {
+                            <button class="secondary-button" type="button" @onclick="ClearPolygonVertices" data-testid="geofences-clear-polygon">Clear vertices</button>
+                        }
+                    </div>
+                }
+
+                <div class="field">
+                    <span>Map editor</span>
+                    <GeofenceEditorMap CenterLatitude="form.CenterLatitude"
+                                        CenterLongitude="form.CenterLongitude"
+                                        RadiusMeters="form.RadiusMeters"
+                                        ShapeType="form.ShapeType"
+                                        PolygonVertices="form.PolygonVertices"
+                                        EditingGeofenceId="editingGeofenceId"
+                                        ContextGeofences="geofences"
+                                        CenterSelected="SetCoordinateFromMap" />
+                </div>
+
+                <div class="field">
+                    <span>Assigned vehicle groups</span>
+                    @if (vehicleGroups.Count == 0)
+                    {
+                        <p class="empty-text">Create at least one vehicle group before creating a geofence.</p>
+                    }
+                    else
+                    {
+                        <div class="data-list" data-testid="geofences-group-assignments">
+                            @foreach (var group in vehicleGroups)
+                            {
+                                <label class="list-row" @key="group.Id">
+                                    <input type="checkbox"
+                                           checked="@form.VehicleGroupIds.Contains(group.Id)"
+                                           @onchange="args => ToggleVehicleGroup(group.Id, args)"
+                                           data-testid="geofences-group-checkbox" />
+                                    <span>@group.Name</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="form-error">@errorMessage</p>
+                }
+
+                <button class="primary-button" type="submit" disabled="@isSaving">
+                    @(isSaving ? "Saving" : editingGeofenceId is null ? "Create" : "Update")
+                </button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Geofences</h2>
+                <span class="count">@geofences.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading geofences.</p>
+            }
+            else if (geofences.Count == 0)
+            {
+                <p class="empty-text">No geofences yet.</p>
+            }
+            else
+            {
+                <div class="data-list" data-testid="geofences-list">
+                    @foreach (var geofence in geofences)
+                    {
+                        <article class="list-row" @key="geofence.Id" data-testid="geofences-row">
+                            <div class="row-main">
+                                <strong>@geofence.Name</strong>
+                                <p>@GeofenceSummary(geofence)</p>
+                                <p>@AssignedGroupSummary(geofence)</p>
+                            </div>
+                            <div class="row-actions">
+                                <span class="status-pill">@geofence.Status</span>
+                                <button class="secondary-button" type="button" @onclick="() => EditGeofence(geofence)">Edit</button>
+                                <button class="secondary-button"
+                                        type="button"
+                                        disabled="@isSaving"
+                                        @onclick="() => ToggleStatusAsync(geofence)">
+                                    @(geofence.Status == GeofenceStatuses.Active ? "Deactivate" : "Activate")
+                                </button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly GeofenceForm form = new();
+    private List<GeofenceDto> geofences = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private Guid? editingGeofenceId;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task SaveGeofenceAsync()
+    {
+        if (vehicleGroups.Count == 0)
+        {
+            errorMessage = "At least one vehicle group is required.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = editingGeofenceId is null
+                ? await CreateGeofenceAsync()
+                : await UpdateGeofenceAsync(editingGeofenceId.Value);
+
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            ResetForm();
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ToggleStatusAsync(GeofenceDto geofence)
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var nextStatus = geofence.Status == GeofenceStatuses.Active
+                ? GeofenceStatuses.Inactive
+                : GeofenceStatuses.Active;
+            var result = await GeofenceService.ChangeStatusAsync(new(geofence.Id, nextStatus));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            geofences = (await GeofenceService.ListAsync()).ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Geofences could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void EditGeofence(GeofenceDto geofence)
+    {
+        editingGeofenceId = geofence.Id;
+        form.Name = geofence.Name;
+        form.Category = geofence.Category;
+        form.ShapeType = geofence.ShapeType;
+        form.CenterLatitude = geofence.CenterLatitude;
+        form.CenterLongitude = geofence.CenterLongitude;
+        form.RadiusMeters = geofence.RadiusMeters;
+        form.PolygonVertices.Clear();
+        foreach (var vertex in geofence.PolygonVertices.OrderBy(vertex => vertex.Sequence))
+        {
+            form.PolygonVertices.Add(vertex);
+        }
+
+        form.VehicleGroupIds.Clear();
+        foreach (var vehicleGroupId in geofence.VehicleGroupIds)
+        {
+            form.VehicleGroupIds.Add(vehicleGroupId);
+        }
+
+        errorMessage = null;
+    }
+
+    private void ResetForm()
+    {
+        editingGeofenceId = null;
+        form.Name = string.Empty;
+        form.Category = string.Empty;
+        form.ShapeType = GeofenceShapeTypes.Circle;
+        form.CenterLatitude = null;
+        form.CenterLongitude = null;
+        form.RadiusMeters = null;
+        form.PolygonVertices.Clear();
+        form.VehicleGroupIds.Clear();
+        errorMessage = null;
+    }
+
+    private void ToggleVehicleGroup(Guid vehicleGroupId, ChangeEventArgs args)
+    {
+        if (args.Value is true)
+        {
+            form.VehicleGroupIds.Add(vehicleGroupId);
+        }
+        else
+        {
+            form.VehicleGroupIds.Remove(vehicleGroupId);
+        }
+    }
+
+    private void SetCoordinateFromMap(GeofenceMapCenterSelected center)
+    {
+        if (form.ShapeType == GeofenceShapeTypes.Polygon)
+        {
+            AddPolygonVertex(center);
+            return;
+        }
+
+        form.CenterLatitude = RoundCoordinate(center.Latitude);
+        form.CenterLongitude = RoundCoordinate(center.Longitude);
+    }
+
+    private async Task<ApplicationResult<GeofenceDto>> CreateGeofenceAsync()
+    {
+        return form.ShapeType == GeofenceShapeTypes.Polygon
+            ? await GeofenceService.CreatePolygonAsync(ToCreatePolygonRequest())
+            : await GeofenceService.CreateAsync(ToCreateRequest());
+    }
+
+    private async Task<ApplicationResult<GeofenceDto>> UpdateGeofenceAsync(Guid geofenceId)
+    {
+        return form.ShapeType == GeofenceShapeTypes.Polygon
+            ? await GeofenceService.UpdatePolygonAsync(ToUpdatePolygonRequest(geofenceId))
+            : await GeofenceService.UpdateAsync(ToUpdateRequest(geofenceId));
+    }
+
+    private void SetShapeType(string shapeType)
+    {
+        if (form.ShapeType == shapeType)
+        {
+            return;
+        }
+
+        form.ShapeType = shapeType;
+        errorMessage = null;
+    }
+
+    private void AddPolygonVertex(GeofenceMapCenterSelected coordinate)
+    {
+        if (form.PolygonVertices.Count >= Geofence.MaximumPolygonVertexCount)
+        {
+            errorMessage = $"Polygon geofences support up to {Geofence.MaximumPolygonVertexCount} vertices.";
+            return;
+        }
+
+        form.PolygonVertices.Add(new GeofencePolygonVertexDto(
+            form.PolygonVertices.Count,
+            RoundCoordinate(coordinate.Latitude),
+            RoundCoordinate(coordinate.Longitude)));
+        errorMessage = null;
+    }
+
+    private void RemovePolygonVertex(int sequence)
+    {
+        var remaining = form.PolygonVertices
+            .Where(vertex => vertex.Sequence != sequence)
+            .OrderBy(vertex => vertex.Sequence)
+            .Select((vertex, index) => new GeofencePolygonVertexDto(index, vertex.Latitude, vertex.Longitude))
+            .ToArray();
+
+        form.PolygonVertices.Clear();
+        form.PolygonVertices.AddRange(remaining);
+    }
+
+    private void ClearPolygonVertices()
+    {
+        form.PolygonVertices.Clear();
+        errorMessage = null;
+    }
+
+    private CreateGeofenceRequest ToCreateRequest() =>
+        new(
+            form.Name,
+            form.Category,
+            form.CenterLatitude ?? 0,
+            form.CenterLongitude ?? 0,
+            form.RadiusMeters ?? 0,
+            form.VehicleGroupIds.ToArray());
+
+    private CreatePolygonGeofenceRequest ToCreatePolygonRequest() =>
+        new(
+            form.Name,
+            form.Category,
+            ToSequencedVertices(),
+            form.VehicleGroupIds.ToArray());
+
+    private UpdateGeofenceRequest ToUpdateRequest(Guid geofenceId) =>
+        new(
+            geofenceId,
+            form.Name,
+            form.Category,
+            form.CenterLatitude ?? 0,
+            form.CenterLongitude ?? 0,
+            form.RadiusMeters ?? 0,
+            form.VehicleGroupIds.ToArray());
+
+    private UpdatePolygonGeofenceRequest ToUpdatePolygonRequest(Guid geofenceId) =>
+        new(
+            geofenceId,
+            form.Name,
+            form.Category,
+            ToSequencedVertices(),
+            form.VehicleGroupIds.ToArray());
+
+    private GeofencePolygonVertexDto[] ToSequencedVertices() =>
+        form.PolygonVertices
+            .OrderBy(vertex => vertex.Sequence)
+            .Select((vertex, index) => new GeofencePolygonVertexDto(index, vertex.Latitude, vertex.Longitude))
+            .ToArray();
+
+    private static double RoundCoordinate(double value) => Math.Round(value, 6);
+
+    private static string VertexSummary(GeofencePolygonVertexDto vertex) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{vertex.Sequence + 1}. {vertex.Latitude:F6}, {vertex.Longitude:F6}");
+
+    private string GeofenceSummary(GeofenceDto geofence)
+    {
+        if (geofence.ShapeType == GeofenceShapeTypes.Polygon)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{geofence.Category} - Polygon - {geofence.PolygonVertices.Count} vertices");
+        }
+
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{geofence.Category} - {geofence.CenterLatitude.GetValueOrDefault():F6}, {geofence.CenterLongitude.GetValueOrDefault():F6} - {geofence.RadiusMeters.GetValueOrDefault():F0} m");
+    }
+
+    private string AssignedGroupSummary(GeofenceDto geofence)
+    {
+        var names = geofence.VehicleGroupIds
+            .Select(vehicleGroupId => vehicleGroups.FirstOrDefault(group => group.Id == vehicleGroupId)?.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .ToArray();
+
+        return names.Length == 0 ? "No assigned groups" : $"Groups: {string.Join(", ", names)}";
+    }
+
+    private sealed class GeofenceForm : IValidatableObject
+    {
+        [Required]
+        [StringLength(120)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(80)]
+        public string Category { get; set; } = string.Empty;
+
+        public string ShapeType { get; set; } = GeofenceShapeTypes.Circle;
+
+        [Range(-90, 90)]
+        public double? CenterLatitude { get; set; }
+
+        [Range(-180, 180)]
+        public double? CenterLongitude { get; set; }
+
+        [Range(1, double.MaxValue)]
+        public double? RadiusMeters { get; set; }
+
+        public HashSet<Guid> VehicleGroupIds { get; } = [];
+
+        public List<GeofencePolygonVertexDto> PolygonVertices { get; } = [];
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (VehicleGroupIds.Count == 0)
+            {
+                yield return new ValidationResult(
+                    "At least one vehicle group is required.",
+                    [nameof(VehicleGroupIds)]);
+            }
+
+            if (ShapeType == GeofenceShapeTypes.Circle)
+            {
+                if (CenterLatitude is null)
+                {
+                    yield return new ValidationResult("Latitude is required.", [nameof(CenterLatitude)]);
+                }
+
+                if (CenterLongitude is null)
+                {
+                    yield return new ValidationResult("Longitude is required.", [nameof(CenterLongitude)]);
+                }
+
+                if (RadiusMeters is null)
+                {
+                    yield return new ValidationResult("Radius meters is required.", [nameof(RadiusMeters)]);
+                }
+            }
+            else if (ShapeType == GeofenceShapeTypes.Polygon)
+            {
+                if (PolygonVertices.Count is < Geofence.MinimumPolygonVertexCount or > Geofence.MaximumPolygonVertexCount)
+                {
+                    yield return new ValidationResult(
+                        $"Polygon geofences require between {Geofence.MinimumPolygonVertexCount} and {Geofence.MaximumPolygonVertexCount} vertices.",
+                        [nameof(PolygonVertices)]);
+                }
+            }
+            else
+            {
+                yield return new ValidationResult("Geofence shape is not supported.", [nameof(ShapeType)]);
+            }
+        }
+    }
+}

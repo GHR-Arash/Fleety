@@ -1,0 +1,184 @@
+@page "/devices"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Fleet
+@using Fleety.Domain.Fleet
+@inject TrackingDeviceService TrackingDeviceService
+
+<PageTitle>Tracking Devices</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Tracking Devices</h1>
+            <p>Register device identifiers, manage status, and rotate one-time secrets.</p>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <div class="panel">
+            <h2>Create Device</h2>
+
+            <EditForm Model="form" OnValidSubmit="CreateDeviceAsync" FormName="tracking-device-registry">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>External Device ID</span>
+                    <InputText class="input" @bind-Value="form.ExternalDeviceId" />
+                </label>
+
+                <label class="field">
+                    <span>Protocol</span>
+                    <InputText class="input" @bind-Value="form.Protocol" />
+                </label>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="form-error">@errorMessage</p>
+                }
+
+                <button class="primary-button" type="submit" disabled="@isSaving">
+                    @(isSaving ? "Creating" : "Create")
+                </button>
+            </EditForm>
+
+            @if (latestSecret is not null)
+            {
+                <div class="secret-panel" role="status">
+                    <strong>One-time secret</strong>
+                    <code>@latestSecret.PlaintextSecret</code>
+                    <p>Store it now. It will not be shown again.</p>
+                </div>
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Devices</h2>
+                <span class="count">@devices.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading devices.</p>
+            }
+            else if (devices.Count == 0)
+            {
+                <p class="empty-text">No devices yet.</p>
+            }
+            else
+            {
+                <div class="data-list">
+                    @foreach (var device in devices)
+                    {
+                        <article class="list-row" @key="device.Id">
+                            <div class="row-main">
+                                <strong>@device.ExternalDeviceId</strong>
+                                <p>@device.Protocol - last seen @(device.LastSeenAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "never")</p>
+                            </div>
+                            <div class="row-actions">
+                                <span class="status-pill status-@device.Status.ToLowerInvariant()">@device.Status</span>
+                                <button class="secondary-button" type="button" @onclick="() => ToggleStatusAsync(device)">
+                                    @(device.Status == TrackingDeviceStatuses.Active ? "Deactivate" : "Activate")
+                                </button>
+                                <button class="secondary-button" type="button" @onclick="() => RotateSecretAsync(device.Id)">Rotate Secret</button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly DeviceForm form = new() { Protocol = "http-json" };
+    private List<TrackingDeviceDto> devices = [];
+    private TrackingDeviceSecretDto? latestSecret;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDevicesAsync();
+    }
+
+    private async Task CreateDeviceAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+        latestSecret = null;
+
+        try
+        {
+            var result = await TrackingDeviceService.CreateAsync(new(form.ExternalDeviceId, form.Protocol));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            latestSecret = result.Value;
+            form.ExternalDeviceId = string.Empty;
+            form.Protocol = "http-json";
+            await LoadDevicesAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ToggleStatusAsync(TrackingDeviceDto device)
+    {
+        errorMessage = null;
+        latestSecret = null;
+        var nextStatus = device.Status == TrackingDeviceStatuses.Active
+            ? TrackingDeviceStatuses.Inactive
+            : TrackingDeviceStatuses.Active;
+        var result = await TrackingDeviceService.UpdateStatusAsync(new(device.Id, nextStatus));
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadDevicesAsync();
+    }
+
+    private async Task RotateSecretAsync(Guid deviceId)
+    {
+        errorMessage = null;
+        latestSecret = null;
+        var result = await TrackingDeviceService.RotateSecretAsync(deviceId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        latestSecret = result.Value;
+        await LoadDevicesAsync();
+    }
+
+    private async Task LoadDevicesAsync()
+    {
+        isLoading = true;
+        devices = (await TrackingDeviceService.ListAsync()).ToList();
+        isLoading = false;
+    }
+
+    private sealed class DeviceForm
+    {
+        [Required]
+        [StringLength(120)]
+        public string ExternalDeviceId { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(80)]
+        public string Protocol { get; set; } = string.Empty;
+    }
+}

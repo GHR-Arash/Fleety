@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: fleety-postgres
+    environment:
+      POSTGRES_DB: fleety_dev
+      POSTGRES_USER: fleety
+      POSTGRES_PASSWORD: fleety
+    ports:
+      - "5432:5432"
+    volumes:
+      - fleety-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleety -d fleety_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  fleety-postgres-data:

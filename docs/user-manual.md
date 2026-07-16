@@ -1,0 +1,363 @@
+# Fleety User Manual
+
+## Current Scope
+
+Fleety currently supports local development sign-in and basic fleet registry APIs for:
+
+- Vehicle groups
+- Vehicles
+- Drivers
+- Tracking devices
+- Driver and device assignments
+- HTTP telemetry ingestion
+- Live tracking UI, APIs, MapLibre map, and SignalR updates
+- Trip history UI and APIs
+- Trip CSV export
+- Trip recalculation request endpoint
+- Reports UI
+- Vehicle activity CSV export
+- Geofence management UI and APIs
+- Geofence event history UI, APIs, and CSV export
+- Realtime geofence event notifications on the live tracking page
+- Geofence alert list, acknowledgement, and resolution workflow
+
+Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation request actions are audit logged internally. There is no user-facing audit log page yet.
+
+## Local Setup
+
+Start PostgreSQL:
+
+```powershell
+docker compose up -d postgres
+```
+
+Apply database migrations:
+
+```powershell
+.\scripts\ef.ps1 database update --project src\Fleety.Infrastructure\Fleety.Infrastructure.csproj --startup-project src\Fleety.Web\Fleety.Web.csproj
+```
+
+Run the web app:
+
+```powershell
+dotnet run --project src\Fleety.Web\Fleety.Web.csproj --urls http://127.0.0.1:5128
+```
+
+## Development Sign-In
+
+Bootstrap local data:
+
+```http
+POST /dev/bootstrap
+```
+
+Sign in at:
+
+```text
+http://127.0.0.1:5128/dev/sign-in
+```
+
+Default development account:
+
+```text
+admin@fleety.local
+LocalDev123!
+```
+
+## Vehicle Groups
+
+Use `/vehicle-groups` in the browser to create and list vehicle groups.
+
+API endpoints:
+
+- `GET /api/vehicle-groups`
+- `POST /api/vehicle-groups`
+- `PUT /api/vehicle-groups/{vehicleGroupId}`
+
+## Vehicles
+
+Use `/vehicles` in the browser to list, create, edit, and archive vehicles.
+
+API endpoints:
+
+- `GET /api/vehicles`
+- `GET /api/vehicles/{vehicleId}`
+- `POST /api/vehicles`
+- `PUT /api/vehicles/{vehicleId}`
+- `DELETE /api/vehicles/{vehicleId}`
+
+Archived vehicles are excluded from the active vehicle list.
+
+## Drivers
+
+Use `/drivers` in the browser to list, create, edit, suspend/reactivate, and archive drivers.
+
+API endpoints:
+
+- `GET /api/drivers`
+- `GET /api/drivers/{driverId}`
+- `POST /api/drivers`
+- `PUT /api/drivers/{driverId}`
+- `PUT /api/drivers/{driverId}/status`
+- `DELETE /api/drivers/{driverId}`
+
+Suspended drivers remain visible. Archived drivers are excluded from the active driver list.
+
+## Tracking Devices
+
+Use `/devices` in the browser to list devices, create devices, activate/deactivate devices, and rotate secrets.
+
+API endpoints:
+
+- `GET /api/devices`
+- `GET /api/devices/{deviceId}`
+- `POST /api/devices`
+- `PUT /api/devices/{deviceId}/status`
+- `POST /api/devices/{deviceId}/rotate-secret`
+
+Create and rotate-secret responses return the plaintext device secret once. Normal device responses do not include plaintext secrets or secret hashes.
+
+Inactive devices remain visible. Archived devices are excluded from the active device list.
+
+## Assignments
+
+Use `/assignments` in the browser to assign/end driver assignments and device assignments.
+
+Driver assignment endpoints:
+
+- `POST /api/driver-assignments`
+- `PATCH /api/driver-assignments/{assignmentId}/end`
+- `GET /api/drivers/{driverId}/assignments`
+
+Device assignment endpoints:
+
+- `POST /api/vehicles/{vehicleId}/device-assignment`
+- `DELETE /api/vehicles/{vehicleId}/device-assignment`
+- `GET /api/vehicles/{vehicleId}/device-assignments`
+
+Assignments preserve history. A vehicle can have one active driver assignment and one active device assignment. Reassignment requires ending the active assignment first.
+
+## HTTP Telemetry
+
+Devices submit telemetry to:
+
+```http
+POST /api/ingestion/http/telemetry
+Authorization: DeviceKey {device-secret}
+Idempotency-Key: {stable-message-id}
+Content-Type: application/json
+```
+
+Payload:
+
+```json
+{
+  "deviceId": "tracker-001",
+  "timestamp": "2026-07-12T13:45:00Z",
+  "latitude": 35.6892,
+  "longitude": 51.3890,
+  "speedKph": 42.5,
+  "headingDegrees": 87.0,
+  "altitudeMeters": 1180.0,
+  "accuracyMeters": 8.0,
+  "ignitionOn": true,
+  "odometerMeters": 12543000,
+  "engineHoursSeconds": 361200,
+  "batteryPercent": 82
+}
+```
+
+Accepted telemetry returns `202`. Missing or invalid device credentials return `401`, inactive devices return `403`, duplicate idempotency keys return `409`, and unusable telemetry such as impossible coordinates or missing active assignment returns `422`.
+
+Accepted telemetry also updates the internal latest vehicle state projection used by the live tracking APIs.
+
+Accepted telemetry also updates internal trip history. Moving telemetry can start a trip, valid coordinates append route points, and stopped telemetry can complete the active trip.
+
+Accepted telemetry also updates internal geofence state for active circle and polygon geofences assigned to the vehicle's group. The first observation establishes whether the vehicle is inside or outside; later transitions create internal entered/exited event records.
+
+## Trip History APIs
+
+Trip history endpoints require a signed-in user:
+
+- `GET /api/trips`
+- `GET /api/trips/{tripId}`
+- `GET /api/trips/{tripId}/route`
+- `GET /api/trips/export.csv`
+- `POST /api/trips/{tripId}/recalculate`
+
+`GET /api/trips` supports optional `vehicleId`, `driverId`, `vehicleGroupId`, `status`, `from`, `to`, and `limit` query parameters. Results include vehicle and optional driver summaries, trip status, start/end timestamps, duration, distance, and route point count.
+
+The route endpoint returns ordered stored route points with timestamp, coordinates, speed, heading, and source telemetry ID.
+
+`GET /api/trips/export.csv` supports the same filters and returns a CSV attachment for the authorized trip rows. CSV timestamps are ISO-8601 UTC/offset values.
+
+`POST /api/trips/{tripId}/recalculate` records an audited recalculation request and returns the current authorized trip detail. This endpoint does not rewrite trip rows, route points, distance, duration, or status yet; telemetry replay and mutation semantics are deferred.
+
+Vehicle activity report endpoint:
+
+- `GET /api/reports/vehicle-activity.csv`
+
+The vehicle activity export supports optional `vehicleGroupId`, `from`, `to`, and `limit` query parameters. It returns authorized active vehicles with active driver, latest status, latest telemetry timestamps, trip counts, distance, duration, and route point totals.
+
+Trip counts and route point totals include trips that overlap the selected period. `DurationSeconds` is clipped to the selected period. `DistanceMeters` uses stored route points to count route segments inside the selected period when possible. If the selected period has too few route points for a trip, the report falls back to that trip's stored full distance.
+
+## Reports UI
+
+Use `/reports` in the browser to preview and export operational reports.
+
+The page currently provides:
+
+- Vehicle group and date filters
+- Summary cards for vehicles shown, active trips, completed trips, distance, and duration
+- Vehicle activity preview table
+- Vehicle activity CSV export
+
+The summary cards are calculated from the currently loaded preview rows and selected filters.
+
+## Geofence Management UI
+
+Use `/geofences` in the browser to create and manage circle and polygon geofences.
+
+The page supports:
+
+- Create and edit geofence name/category
+- Choose Circle or Polygon shape
+- Enter circle center latitude, center longitude, and radius meters
+- Click the map editor to set the circular geofence center
+- Click the map editor in Polygon mode to add ordered vertices
+- Remove or clear polygon vertices before saving
+- Review existing circle and polygon geofences as context while editing
+- Assign the geofence to one or more vehicle groups
+- Activate or deactivate geofences
+
+Geofences are assigned to vehicle groups, not directly to vehicles. A vehicle is covered by a geofence when it belongs to one of the assigned groups and the geofence is active.
+
+Polygon rings are closed automatically. Do not add the first vertex again as the last vertex.
+
+## Geofence Management APIs
+
+Geofence management endpoints:
+
+- `GET /api/geofences`
+- `POST /api/geofences`
+- `POST /api/geofences/polygon`
+- `GET /api/geofences/{geofenceId}`
+- `PATCH /api/geofences/{geofenceId}`
+- `PATCH /api/geofences/{geofenceId}/polygon`
+- `PATCH /api/geofences/{geofenceId}/status`
+
+Geofences must be assigned to at least one vehicle group. Circle create and update requests include name, category, center latitude/longitude, radius meters, and vehicle group IDs. Polygon create and update requests include name, category, ordered vertices, and vehicle group IDs. Status changes currently support active/inactive management.
+
+Geofence entry/exit events are generated internally from accepted telemetry for active circle and polygon geofences. Persisted entered/exited events are published to connected live tracking clients and create open alerts. Direct vehicle-level geofence assignment and advanced polygon editing such as drag handles, snapping, undo, and GeoJSON import/export are not implemented yet.
+
+## Geofence Event History APIs
+
+Geofence event history endpoints:
+
+- `GET /api/geofence-events`
+- `GET /api/geofence-events/export.csv`
+
+Both endpoints require a signed-in user. They support optional `vehicleId`, `vehicleGroupId`, `geofenceId`, `eventType`, `from`, `to`, and `limit` query parameters.
+
+`eventType` supports `GeofenceEntered` and `GeofenceExited`. Results include vehicle, vehicle group, plate number, geofence name/category, event timestamp, source telemetry record, and event coordinates.
+
+CSV export uses the same filters and authorization scope as the JSON event list.
+
+## Geofence Event History UI
+
+Use `/geofence-events` in the browser to review stored geofence entry and exit history.
+
+The page shows:
+
+- Vehicle group, vehicle, geofence, event type, and date filters
+- Apply and Reset controls
+- Geofence event preview table
+- CSV export for the current filters
+
+The preview and export use the same authorization scope as the geofence event history APIs.
+
+## Alerts
+
+Use `/alerts` in the browser to review and act on geofence alerts.
+
+Alert endpoints:
+
+- `GET /api/alerts`
+- `POST /api/alerts/{alertId}/acknowledge`
+- `POST /api/alerts/{alertId}/resolve`
+
+`GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. The current source type is `GeofenceEvent`.
+
+The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
+
+Geofence entered/exited alerts are created automatically from persisted geofence events. Configurable alert rules, notification delivery, assignment, notes, escalation, schedules, duplicate suppression windows, and GPS-noise hysteresis are not implemented yet.
+
+## Trip History UI
+
+Use `/trips` in the browser to review detected trip history.
+
+The page shows:
+
+- Group, vehicle, driver, status, and date filters
+- Trip result list
+- Selected trip metrics
+- A MapLibre route map with start/end markers when stored route points exist
+- Stored route point table
+- CSV export for the current filters
+
+The map uses app-served MapLibre GL JS/CSS and an OpenStreetMap-compatible raster tile source. Tile rendering still requires browser access to the tile provider. Trips without valid route coordinates keep the metrics and route point table visible and show a map empty state.
+
+## Live Tracking APIs
+
+Live tracking endpoints require a signed-in user:
+
+- `GET /api/live/vehicles`
+- `GET /api/live/vehicles/{vehicleId}`
+- `GET /api/live/vehicles/{vehicleId}/trail`
+
+`GET /api/live/vehicles` supports optional `status`, `vehicleGroupId`, `search`, and `limit` query parameters. Results include active vehicles with latest state when available, active driver/device summaries, and `Unknown` status for active vehicles that have not reported telemetry yet.
+
+Trail requests support optional `limit` and `since` query parameters.
+
+## Live Tracking UI
+
+Use `/live` in the browser to open the dispatcher live tracking shell.
+
+The page shows:
+
+- Fleet status summary
+- Search, status, and vehicle group filters
+- Vehicle list
+- Selected vehicle detail
+- Recent telemetry trail
+- Recent geofence event feed for events received during the current live session
+- A MapLibre map panel with status-styled vehicle markers
+- Selected vehicle highlighting and recent trail geometry
+- A show/hide geofences toggle for active circle and polygon geofence overlays
+
+The map uses app-served MapLibre GL JS/CSS and an OpenStreetMap-compatible raster tile source. Tile rendering still requires browser access to the tile provider. Vehicles without coordinates remain visible in the list but are omitted from the map. Active circle and polygon geofences are rendered as map overlays; when a vehicle group filter is selected, only geofences assigned to that group are shown.
+
+The page shows a compact live connection state. When connected, accepted telemetry updates the vehicle list, status summary, map marker state, selected vehicle detail/trail, and recent geofence event feed without a page refresh. The SignalR browser client is served by the app, so this realtime connection does not require CDN access.
+
+Scripted local checks can confirm sign-in, local map/realtime assets, and that `/live` returns `200 OK`, but map tile rendering and marker movement require an interactive browser because the map and realtime clients execute in browser JavaScript.
+
+## Live Tracking SignalR
+
+Realtime live tracking hub:
+
+```text
+/hubs/live-tracking
+```
+
+The hub requires a signed-in user. Clients can subscribe by organization, vehicle group, or vehicle. Accepted telemetry publishes:
+
+```text
+VehicleStateUpdated
+GeofenceEventOccurred
+```
+
+The browser live tracking page connects to this hub after sign-in and subscribes to authorized organization updates.
+
+## Not Implemented Yet
+
+- Configurable alert rules, notifications, alert assignment/notes/escalation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, geofence hysteresis/debounce, and maintenance

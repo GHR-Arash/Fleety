@@ -1,0 +1,167 @@
+# Architecture Context
+
+## Current Shape
+
+- Fleety is a modular .NET application targeting `net10.0` in this workspace.
+- The solution file is `Fleety.slnx`.
+- The app is a modular monolith, not microservices.
+- `Fleety.Web` hosts Blazor/Razor Pages, APIs, SignalR, authentication, dependency injection, and app composition.
+- PostgreSQL is the initial persistence target.
+- EF Core with `Npgsql.EntityFrameworkCore.PostgreSQL` is the persistence baseline.
+- ASP.NET Core Identity is configured with `FleetyUser` and `FleetyRole` over `FleetyDbContext`.
+- SignalR is the realtime delivery mechanism for live tracking.
+- HTTP telemetry ingestion is first; MQTT is deferred.
+- Vehicle groups are the first fleet asset and vehicle-group authorization boundary, exposed through authenticated `/api/vehicle-groups` endpoints and a basic Blazor page at `/vehicle-groups`.
+- Vehicles are organization-scoped fleet assets assigned to a vehicle group, exposed through authenticated `/api/vehicles` create/list/detail/update/archive endpoints.
+- Drivers are organization-scoped fleet actors exposed through authenticated `/api/drivers` create/list/detail/update/status/archive endpoints. Suspended drivers remain in active registry lists; archived drivers are excluded.
+- Tracking devices are organization-scoped fleet assets exposed through authenticated `/api/devices` create/list/detail/status/rotate-secret endpoints. Secrets are stored only as PBKDF2-SHA256 hashes; plaintext is returned only on create/rotate.
+- Driver and device assignments are persisted as history rows with nullable `EndedAt`; active reassignment requires ending the current active assignment first.
+- Administrative asset and assignment changes write audit records through application services so API and Blazor UI paths share audit behavior.
+- Audit records are append-only rows in `fleety.audit_records` with organization, actor user, action, target type/id, occurrence timestamp, and JSON metadata.
+- `IAuditWriter` exposes an explicit save boundary for audit-only workflows; asset workflows still persist audit records through their existing repository save operations.
+- Device credential material is excluded from audit metadata; tracking device create/rotate audit records do not store plaintext secrets or secret hashes.
+- HTTP telemetry ingestion is exposed at `POST /api/ingestion/http/telemetry`.
+- Telemetry devices authenticate with `Authorization: DeviceKey {secret}`; this path is separate from ASP.NET Identity user auth.
+- Accepted telemetry is persisted in `fleety.telemetry_records` with device timestamp and server receipt timestamp.
+- Telemetry idempotency is enforced per organization/tracking device/idempotency key.
+- HTTP ingestion resolves the active device-to-vehicle assignment at receipt time and stores the resolved vehicle ID.
+- Accepted telemetry is applied to `fleety.latest_vehicle_states` as one row per organization/vehicle.
+- Accepted telemetry is applied to online trip detection after latest-state projection. Moving telemetry starts a trip, valid coordinates append route points, and stopped telemetry beyond the configured stop gap completes the active trip.
+- Trips are persisted in `fleety.trips`; route points are persisted in `fleety.trip_route_points`.
+- Latest vehicle state status rules live in `Fleety.Processing`: moving, idle, stopped, offline, and unknown.
+- Online trip detection rules live in `Fleety.Processing.Trips` and depend on `ITripRepository` from `Fleety.Application.Trips`.
+- Trip history reads use `TripHistoryService` and `ITripHistoryRepository` from `Fleety.Application.Trips`; EF projections live in `Fleety.Infrastructure.Trips.TripHistoryRepository`.
+- Out-of-order telemetry is still stored as telemetry history but does not regress latest vehicle state.
+- Trip history APIs are exposed at `/api/trips`, `/api/trips/{tripId}`, and `/api/trips/{tripId}/route`.
+- Trip history APIs are authenticated, organization-scoped, and narrowed by vehicle-group claims when present.
+- Trip CSV export is exposed at authenticated `GET /api/trips/export.csv` and accepts the same filters as trip history list reads.
+- `TripCsvExportService` reuses `TripHistoryService.ListAsync`, so exported rows follow the same organization and vehicle-group authorization behavior as the visible trip list.
+- Trip recalculation foundation is exposed at authenticated `POST /api/trips/{tripId}/recalculate`.
+- `TripRecalculationService` reuses `TripHistoryService.GetAsync` for organization and vehicle-group authorization, appends a `Trip.RecalculationRequested` audit record, and returns the current trip detail without mutating stored trips.
+- Trip replay/mutation from telemetry history is still deferred; the current recalculation endpoint establishes the public contract and audit behavior only.
+- Circle and polygon geofence management foundation is implemented in `Fleety.Domain.Geofences`, `Fleety.Application.Geofences`, and `Fleety.Infrastructure.Geofences`.
+- Geofences are organization-owned, assigned to one or more vehicle groups, and persisted in `fleety.geofences` plus `fleety.geofence_vehicle_group_assignments`. Polygon vertices are persisted in `fleety.geofence_polygon_vertices`.
+- Geofence management APIs are exposed at authenticated `/api/geofences` endpoints for list, circle create/update, polygon create/update, detail, and status changes.
+- Geofence management UI exists at `/geofences`; it is a protected Blazor interactive server page that calls `GeofenceService` and `VehicleGroupService` directly, supports circle and polygon create/edit, map click-to-set-center circle editing, map click-to-add polygon vertices, polygon vertex removal/clear controls, vehicle-group assignment checkboxes, and active/inactive status changes.
+- Accepted telemetry is applied to `Fleety.Processing.Geofences.GeofenceProcessor` after trip processing.
+- Geofence processing evaluates active group-assigned circle and polygon geofences for the telemetry vehicle and persists one `fleety.geofence_vehicle_states` row per organization/vehicle/geofence.
+- First geofence observation establishes inside/outside state without emitting an event; newer telemetry transitions emit `GeofenceEntered` or `GeofenceExited` rows in `fleety.geofence_events`; out-of-order telemetry does not mutate geofence state.
+- Geofence event history reads use `GeofenceEventHistoryService` and `IGeofenceEventHistoryRepository` from `Fleety.Application.Geofences`; EF projections live in `Fleety.Infrastructure.Geofences.GeofenceEventHistoryRepository`.
+- Geofence event history APIs are exposed at authenticated `GET /api/geofence-events` and `GET /api/geofence-events/export.csv`.
+- Geofence event history reads accept optional vehicle, vehicle group, geofence, event type, date range, and limit filters; reads are organization-scoped and narrowed by vehicle-group claims when present.
+- Geofence event CSV export reuses `GeofenceEventHistoryService.ListAsync`, so exported rows follow the same authorization behavior as the JSON list.
+- Geofence event history UI exists at `/geofence-events`; it is a protected Blazor interactive server page that loads vehicle-group, vehicle, and geofence filter options, calls `GeofenceEventHistoryService` for a bounded preview, and links to geofence event CSV export for the current filters.
+- `/live` loads active circle and polygon geofences through `GeofenceService`, filters overlays by the selected vehicle group when present, and passes geofence map state into `LiveMap`.
+- `LiveMap.razor.js` renders circular geofences as approximate radius-true GeoJSON polygons and stored polygon geofences from ordered vertices, with fill/outline layers, labels, and click popups. Geofence layers are below vehicle and trail layers.
+- Geofence alert workflow foundation is implemented in `Fleety.Domain.Alerts`, `Fleety.Application.Alerts`, and `Fleety.Infrastructure.Alerts`.
+- Alerts are persisted in `fleety.alerts` with organization, vehicle, vehicle group, source type/event ID, optional geofence and telemetry source IDs, status lifecycle fields, timestamp, and coordinates.
+- Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events after geofence processing succeeds. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
+- Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.
+- Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
+- Protected `/alerts` UI lists and filters alerts and supports acknowledge/resolve actions.
+- Configurable alert rules, notification delivery, alert assignment, notes, active schedule evaluation, duplicate suppression windows, and GPS-noise hysteresis are still deferred.
+- Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
+- `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
+- `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.
+- Vehicle activity report repository coverage uses relational SQLite infrastructure tests to exercise projection, organization/group filtering, active driver joins, latest state joins, and period aggregate behavior.
+- Vehicle activity `DurationSeconds` is clipped to the requested period; `DistanceMeters` uses stored trip route points for in-window route segments when a period filter is supplied, and falls back to stored full-trip distance when route data inside the period is too sparse.
+- Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
+- Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
+- Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.
+- SignalR live tracking hub is exposed at `/hubs/live-tracking`.
+- Accepted telemetry publishes `VehicleStateUpdated` after telemetry persistence and latest state projection complete.
+- Accepted telemetry also publishes persisted geofence transitions as `GeofenceEventOccurred` after geofence processing saves entered/exited events.
+- SignalR subscriptions support organization, vehicle group, and vehicle groups; restricted users are narrowed to vehicle-group claim access.
+- Asset registry UI pages exist at `/vehicles`, `/drivers`, `/devices`, and `/assignments`; they are protected Blazor interactive server pages that call application services directly.
+- Live tracking UI exists at `/live`; it is a protected Blazor interactive server page that calls `LiveTrackingService` and `VehicleGroupService` directly, applies in-memory filters, renders a status summary/list/detail/trail layout, and hosts a MapLibre map component.
+- Trip history UI exists at `/trips`; it is a protected Blazor interactive server page that calls `TripHistoryService` plus registry services for filter options, renders filters/list/detail metrics, shows stored route points in a table, hosts a trip route map component, and links to trip CSV export for the current filters.
+- Reports UI exists at `/reports`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `VehicleActivityReportService` for a bounded vehicle activity preview, computes summary cards from the current preview rows, and links to vehicle activity CSV export for the current group/date filters.
+- `TripRouteMap.razor` owns MapLibre JS interop lifecycle through a collocated `TripRouteMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders selected trip route GeoJSON, and marks route start/end points.
+- `LiveMap.razor` owns MapLibre JS interop lifecycle through a collocated `LiveMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders vehicle and trail GeoJSON sources/layers, and disposes map resources when the Blazor component is disposed.
+- `GeofenceEditorMap.razor` owns MapLibre JS interop lifecycle through a collocated `GeofenceEditorMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS locally, renders draft and context circle/polygon geofences, and reports map clicks back to Blazor as center coordinate updates or polygon vertex additions.
+- `/live` connects to `/hubs/live-tracking` from the browser through collocated `LiveTracking.razor.js`, serves the SignalR browser client from `wwwroot/vendor/signalr`, subscribes to organization updates, and calls back into the Blazor component for vehicle state updates and realtime geofence event feed updates.
+- EF Core migrations are the schema evolution path. Migration history is stored in the `fleety` schema.
+- Development-only bootstrap/sign-in endpoints exist under `/dev/*` to seed a local organization administrator and issue the Identity application cookie for manual UI checks.
+- Development bootstrap applies EF Core migrations before seeding local organization/user/role data.
+- Development local auth stores Data Protection keys under `.artifacts/data-protection-keys` and disables cookie security-stamp validation until production account/session management is added.
+
+## Projects
+
+- `src/Fleety.Domain`: core domain types and business rules. No Fleety project dependencies.
+- `src/Fleety.Application`: use cases, ports, DTO boundaries, authorization contracts. Depends on Domain.
+- `src/Fleety.Infrastructure`: persistence and external adapters. Depends on Application and Domain.
+- `src/Fleety.Ingestion`: telemetry protocol entry points and normalization. Depends on Application.
+- `src/Fleety.Processing`: vehicle state and future trip/event/alert processing. Depends on Application and Domain.
+- `src/Fleety.Web`: UI, APIs, SignalR hubs, auth, and composition. Depends on Application, Infrastructure, Ingestion, and Processing.
+
+## Tests
+
+- `tests/Fleety.Domain.Tests`
+- `tests/Fleety.Application.Tests`
+- `tests/Fleety.Infrastructure.Tests`
+- `tests/Fleety.Ingestion.Tests`
+- `tests/Fleety.Processing.Tests`
+- `tests/Fleety.E2E.Tests`
+
+## Canonical Commands
+
+```powershell
+dotnet restore Fleety.slnx
+dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
+dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
+dotnet run --project src/Fleety.Web/Fleety.Web.csproj --urls http://127.0.0.1:5128
+```
+
+## Local Database
+
+Start PostgreSQL for local development:
+
+```powershell
+docker compose up -d postgres
+```
+
+Default development connection string:
+
+```text
+Host=localhost;Port=5432;Database=fleety_dev;Username=fleety;Password=fleety
+```
+
+Application configuration key:
+
+```text
+ConnectionStrings:Fleety
+```
+
+Apply migrations:
+
+```powershell
+.\scripts\ef.ps1 database update --project src\Fleety.Infrastructure\Fleety.Infrastructure.csproj --startup-project src\Fleety.Web\Fleety.Web.csproj
+```
+
+Add a migration:
+
+```powershell
+.\scripts\ef.ps1 migrations add <Name> --project src\Fleety.Infrastructure\Fleety.Infrastructure.csproj --startup-project src\Fleety.Web\Fleety.Web.csproj --output-dir Persistence\Migrations
+```
+
+## Guardrails
+
+- Organization isolation is mandatory on all tenant-owned reads and writes.
+- Authenticated request context is exposed through `ICurrentOrganizationContext`.
+- Vehicle-group authorization must be enforced server-side.
+- Device credentials are separate from user credentials.
+- Device API DTOs must not expose plaintext secrets or secret hashes.
+- Assignment history must be ended, not overwritten or deleted.
+- Audit records must be appended from shared application workflows, not individual UI components.
+- Audit metadata must not include device plaintext secrets or secret hashes.
+- Raw device protocol details must not leak into domain entities.
+- Store both device timestamp and server receipt timestamp for telemetry.
+- Device telemetry endpoints must not require user cookie authentication.
+- Duplicate telemetry with the same device and idempotency key must not create another row.
+- Latest vehicle state must only advance from newer device timestamps.
+- Trip and report exports must reuse authorized application query paths and must not bypass organization or vehicle-group restrictions.
+- Feature work starts in Phase 1; Phase 0 only establishes skeleton, docs, commands, and guardrails.
+- Vehicle group APIs are organization-scoped through `ICurrentOrganizationContext`.
+- Development bootstrap endpoints must remain gated to Development and must not become production registration/user-management.
+- Re-enable normal Identity cookie security-stamp validation when production account/session management is introduced.
+- Final Phase 1 automated verification uses `.artifacts\release-bin-phase01-final\`; avoid the default output path when stale testhost locks are present.

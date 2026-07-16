@@ -1,0 +1,350 @@
+@page "/assignments"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Fleet
+@inject VehicleService VehicleService
+@inject DriverService DriverService
+@inject TrackingDeviceService TrackingDeviceService
+@inject DriverAssignmentService DriverAssignmentService
+@inject DeviceAssignmentService DeviceAssignmentService
+
+<PageTitle>Assignments</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Assignments</h1>
+            <p>Assign one active driver and one active device to each vehicle.</p>
+        </div>
+    </section>
+
+    <section class="assignment-layout">
+        <div class="panel">
+            <h2>Assign Driver</h2>
+            <EditForm Model="driverForm" OnValidSubmit="AssignDriverAsync" FormName="driver-assignment">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Vehicle</span>
+                        <InputSelect class="input" @bind-Value="driverForm.VehicleId">
+                            <option value="@Guid.Empty">Select vehicle</option>
+                            @foreach (var vehicle in vehicles)
+                            {
+                                <option value="@vehicle.Id">@vehicle.PlateNumber</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <label class="field">
+                        <span>Driver</span>
+                        <InputSelect class="input" @bind-Value="driverForm.DriverId">
+                            <option value="@Guid.Empty">Select driver</option>
+                            @foreach (var driver in drivers)
+                            {
+                                <option value="@driver.Id">@driver.DisplayName</option>
+                            }
+                        </InputSelect>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit" disabled="@isSaving">Assign Driver</button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <h2>Assign Device</h2>
+            <EditForm Model="deviceForm" OnValidSubmit="AssignDeviceAsync" FormName="device-assignment">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Vehicle</span>
+                        <InputSelect class="input" @bind-Value="deviceForm.VehicleId">
+                            <option value="@Guid.Empty">Select vehicle</option>
+                            @foreach (var vehicle in vehicles)
+                            {
+                                <option value="@vehicle.Id">@vehicle.PlateNumber</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <label class="field">
+                        <span>Device</span>
+                        <InputSelect class="input" @bind-Value="deviceForm.TrackingDeviceId">
+                            <option value="@Guid.Empty">Select device</option>
+                            @foreach (var device in devices)
+                            {
+                                <option value="@device.Id">@device.ExternalDeviceId</option>
+                            }
+                        </InputSelect>
+                    </label>
+                </div>
+                <button class="primary-button" type="submit" disabled="@isSaving">Assign Device</button>
+            </EditForm>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="assignment-layout assignment-history">
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Driver History</h2>
+                <span class="count">@driverAssignments.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading assignments.</p>
+            }
+            else if (driverAssignments.Count == 0)
+            {
+                <p class="empty-text">No driver assignments yet.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Vehicle</th>
+                                <th>Driver</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var assignment in driverAssignments)
+                            {
+                                <tr @key="assignment.Id">
+                                    <td>@VehicleName(assignment.VehicleId)</td>
+                                    <td>@DriverName(assignment.DriverId)</td>
+                                    <td>@AssignmentStatus(assignment.EndedAt)</td>
+                                    <td>
+                                        @if (assignment.EndedAt is null)
+                                        {
+                                            <button class="secondary-button" type="button" @onclick="() => EndDriverAssignmentAsync(assignment.Id)">End</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Device History</h2>
+                <span class="count">@deviceAssignments.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading assignments.</p>
+            }
+            else if (deviceAssignments.Count == 0)
+            {
+                <p class="empty-text">No device assignments yet.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Vehicle</th>
+                                <th>Device</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var assignment in deviceAssignments)
+                            {
+                                <tr @key="assignment.Id">
+                                    <td>@VehicleName(assignment.VehicleId)</td>
+                                    <td>@DeviceName(assignment.TrackingDeviceId)</td>
+                                    <td>@AssignmentStatus(assignment.EndedAt)</td>
+                                    <td>
+                                        @if (assignment.EndedAt is null)
+                                        {
+                                            <button class="secondary-button" type="button" @onclick="() => EndDeviceAssignmentAsync(assignment.VehicleId)">End</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly DriverAssignmentForm driverForm = new();
+    private readonly DeviceAssignmentForm deviceForm = new();
+    private List<VehicleDto> vehicles = [];
+    private List<DriverDto> drivers = [];
+    private List<TrackingDeviceDto> devices = [];
+    private List<DriverAssignmentDto> driverAssignments = [];
+    private List<DeviceAssignmentDto> deviceAssignments = [];
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task AssignDriverAsync()
+    {
+        if (driverForm.VehicleId == Guid.Empty || driverForm.DriverId == Guid.Empty)
+        {
+            errorMessage = "Vehicle and driver are required.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            var result = await DriverAssignmentService.AssignAsync(new(driverForm.VehicleId, driverForm.DriverId));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            driverForm.VehicleId = Guid.Empty;
+            driverForm.DriverId = Guid.Empty;
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task AssignDeviceAsync()
+    {
+        if (deviceForm.VehicleId == Guid.Empty || deviceForm.TrackingDeviceId == Guid.Empty)
+        {
+            errorMessage = "Vehicle and device are required.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+        try
+        {
+            var result = await DeviceAssignmentService.AssignAsync(
+                deviceForm.VehicleId,
+                new CreateDeviceAssignmentRequest(deviceForm.TrackingDeviceId));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            deviceForm.VehicleId = Guid.Empty;
+            deviceForm.TrackingDeviceId = Guid.Empty;
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task EndDriverAssignmentAsync(Guid assignmentId)
+    {
+        errorMessage = null;
+        var result = await DriverAssignmentService.EndAsync(assignmentId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task EndDeviceAssignmentAsync(Guid vehicleId)
+    {
+        errorMessage = null;
+        var result = await DeviceAssignmentService.EndActiveForVehicleAsync(vehicleId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        vehicles = (await VehicleService.ListActiveAsync()).ToList();
+        drivers = (await DriverService.ListActiveAsync()).ToList();
+        devices = (await TrackingDeviceService.ListAsync()).ToList();
+
+        driverAssignments = [];
+        foreach (var driver in drivers)
+        {
+            var result = await DriverAssignmentService.ListByDriverAsync(driver.Id);
+            if (result.IsSuccess && result.Value is not null)
+            {
+                driverAssignments.AddRange(result.Value);
+            }
+        }
+
+        deviceAssignments = [];
+        foreach (var vehicle in vehicles)
+        {
+            var result = await DeviceAssignmentService.ListByVehicleAsync(vehicle.Id);
+            if (result.IsSuccess && result.Value is not null)
+            {
+                deviceAssignments.AddRange(result.Value);
+            }
+        }
+
+        driverAssignments = driverAssignments
+            .OrderByDescending(assignment => assignment.StartedAt)
+            .ToList();
+        deviceAssignments = deviceAssignments
+            .OrderByDescending(assignment => assignment.StartedAt)
+            .ToList();
+        isLoading = false;
+    }
+
+    private string VehicleName(Guid vehicleId) =>
+        vehicles.FirstOrDefault(vehicle => vehicle.Id == vehicleId)?.PlateNumber ?? vehicleId.ToString("N")[..8];
+
+    private string DriverName(Guid driverId) =>
+        drivers.FirstOrDefault(driver => driver.Id == driverId)?.DisplayName ?? driverId.ToString("N")[..8];
+
+    private string DeviceName(Guid deviceId) =>
+        devices.FirstOrDefault(device => device.Id == deviceId)?.ExternalDeviceId ?? deviceId.ToString("N")[..8];
+
+    private static string AssignmentStatus(DateTimeOffset? endedAt) =>
+        endedAt is null ? "Active" : $"Ended {endedAt.Value.ToLocalTime():yyyy-MM-dd HH:mm}";
+
+    private sealed class DriverAssignmentForm
+    {
+        public Guid VehicleId { get; set; }
+
+        public Guid DriverId { get; set; }
+    }
+
+    private sealed class DeviceAssignmentForm
+    {
+        public Guid VehicleId { get; set; }
+
+        public Guid TrackingDeviceId { get; set; }
+    }
+}

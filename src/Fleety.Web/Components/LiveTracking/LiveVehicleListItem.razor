@@ -1,0 +1,31 @@
+@using Fleety.Application.LiveTracking
+
+<button class="live-vehicle-row @(IsSelected ? "selected" : null)" type="button" @onclick="SelectAsync">
+    <span class="live-vehicle-main">
+        <strong>@Vehicle.PlateNumber</strong>
+        <span>@TitleOrFallback</span>
+        <small>@LiveTrackingUiFormat.DriverDeviceSummary(Vehicle)</small>
+    </span>
+    <span class="live-vehicle-meta">
+        <span class="status-pill @LiveTrackingUiFormat.StatusClass(Vehicle.Status)">@Vehicle.Status</span>
+        <small>@LiveTrackingUiFormat.LastUpdate(Vehicle.DeviceTimestamp)</small>
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public LiveVehicleSummaryDto Vehicle { get; set; } = default!;
+
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnSelected { get; set; }
+
+    private string TitleOrFallback =>
+        string.IsNullOrWhiteSpace(LiveTrackingUiFormat.VehicleTitle(Vehicle))
+            ? "No make/model"
+            : LiveTrackingUiFormat.VehicleTitle(Vehicle);
+
+    private Task SelectAsync() => OnSelected.InvokeAsync(Vehicle.VehicleId);
+}

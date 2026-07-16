@@ -1,0 +1,428 @@
+@page "/trips"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Fleety.Application.Fleet
+@using Fleety.Application.Trips
+@using Fleety.Domain.Trips
+@using Fleety.Web.Components.Trips
+@inject TripHistoryService TripHistoryService
+@inject VehicleGroupService VehicleGroupService
+@inject VehicleService VehicleService
+@inject DriverService DriverService
+
+<PageTitle>Trips</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Trips</h1>
+            <p>Review detected trip history, metrics, and recorded route points.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="panel trip-filters-panel">
+        <div class="form-grid">
+            <label>
+                Vehicle group
+                <select @bind="vehicleGroupIdText">
+                    <option value="">All groups</option>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <option value="@group.Id">@group.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Vehicle
+                <select @bind="vehicleIdText">
+                    <option value="">All vehicles</option>
+                    @foreach (var vehicle in VehicleOptions)
+                    {
+                        <option value="@vehicle.Id">@vehicle.PlateNumber</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Driver
+                <select @bind="driverIdText">
+                    <option value="">All drivers</option>
+                    @foreach (var driver in drivers)
+                    {
+                        <option value="@driver.Id">@driver.DisplayName</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Status
+                <select @bind="status">
+                    <option value="">Any status</option>
+                    <option value="@TripStatuses.Active">Active</option>
+                    <option value="@TripStatuses.Completed">Completed</option>
+                </select>
+            </label>
+            <label>
+                From
+                <input type="date" @bind="fromDate" />
+            </label>
+            <label>
+                To
+                <input type="date" @bind="toDate" />
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="primary-button" @onclick="LoadTripsAsync" disabled="@isLoading">Apply</button>
+            <button type="button" class="secondary-button" @onclick="ClearFiltersAsync" disabled="@isLoading">Reset</button>
+            <a class="secondary-button export-link"
+               href="@ExportUrl"
+               data-testid="trips-export-csv">Export CSV</a>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <section class="panel">
+            <div class="panel-title-row">
+                <h2>Trip history</h2>
+                <span class="count">@trips.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading trips...</p>
+            }
+            else if (trips.Count == 0)
+            {
+                <p class="empty-text">No trips match the current filters.</p>
+            }
+            else
+            {
+                <div class="data-list">
+                    @foreach (var trip in trips)
+                    {
+                        <button type="button"
+                                class="list-row trip-row @(selectedTripId == trip.TripId ? "selected" : null)"
+                                @onclick="() => SelectTripAsync(trip.TripId)"
+                                @key="trip.TripId">
+                            <span>
+                                <strong>@trip.Vehicle.PlateNumber</strong>
+                                <small>@FormatRange(trip)</small>
+                            </span>
+                            <span class="trip-row-meta">
+                                <span class="status-pill">@trip.Status</span>
+                                <small>@FormatDistance(trip.DistanceMeters)</small>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="panel">
+            <div class="panel-title-row">
+                <h2>Trip detail</h2>
+                @if (selectedTrip is not null)
+                {
+                    <span class="status-pill">@selectedTrip.Status</span>
+                }
+            </div>
+
+            <TripRouteMap Trip="selectedTrip"
+                          RoutePoints="routePoints"
+                          IsLoading="isDetailLoading" />
+
+            @if (isDetailLoading)
+            {
+                <p class="empty-text">Loading trip detail...</p>
+            }
+            else if (selectedTrip is null)
+            {
+                <p class="empty-text">Select a trip to inspect its metrics and route points.</p>
+            }
+            else
+            {
+                <dl class="detail-grid">
+                    <div>
+                        <dt>Vehicle</dt>
+                        <dd>@selectedTrip.Vehicle.PlateNumber</dd>
+                    </div>
+                    <div>
+                        <dt>Driver</dt>
+                        <dd>@(selectedTrip.Driver?.DisplayName ?? "Unassigned")</dd>
+                    </div>
+                    <div>
+                        <dt>Started</dt>
+                        <dd>@selectedTrip.StartedAt.ToLocalTime().ToString("g")</dd>
+                    </div>
+                    <div>
+                        <dt>Ended</dt>
+                        <dd>@(selectedTrip.EndedAt?.ToLocalTime().ToString("g") ?? "In progress")</dd>
+                    </div>
+                    <div>
+                        <dt>Duration</dt>
+                        <dd>@FormatDuration(selectedTrip.DurationSeconds)</dd>
+                    </div>
+                    <div>
+                        <dt>Distance</dt>
+                        <dd>@FormatDistance(selectedTrip.DistanceMeters)</dd>
+                    </div>
+                    <div>
+                        <dt>Route points</dt>
+                        <dd>@selectedTrip.RoutePointCount</dd>
+                    </div>
+                    <div>
+                        <dt>Last telemetry</dt>
+                        <dd>@selectedTrip.LastTelemetryAt.ToLocalTime().ToString("g")</dd>
+                    </div>
+                </dl>
+
+                <h2 class="section-subtitle">Route points</h2>
+                @if (routePoints.Count == 0)
+                {
+                    <p class="empty-text">This trip has no stored route points.</p>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Time</th>
+                                    <th>Latitude</th>
+                                    <th>Longitude</th>
+                                    <th>Speed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var point in routePoints)
+                                {
+                                    <tr @key="point.RoutePointId">
+                                        <td>@point.Sequence</td>
+                                        <td>@point.Timestamp.ToLocalTime().ToString("g")</td>
+                                        <td>@point.Latitude.ToString("F6")</td>
+                                        <td>@point.Longitude.ToString("F6")</td>
+                                        <td>@(point.SpeedKph?.ToString("F1") ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </section>
+    </section>
+</main>
+
+@code {
+    private List<TripSummaryDto> trips = [];
+    private List<TripRoutePointDto> routePoints = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private List<VehicleDto> vehicles = [];
+    private List<DriverDto> drivers = [];
+    private TripDetailDto? selectedTrip;
+    private Guid? selectedTripId;
+    private string? vehicleGroupIdText;
+    private string? vehicleIdText;
+    private string? driverIdText;
+    private string? status;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private bool isLoading = true;
+    private bool isDetailLoading;
+    private string? errorMessage;
+
+    private string ExportUrl
+    {
+        get
+        {
+            var parameters = new List<(string Name, string Value)>();
+            AddQueryParameter(parameters, "vehicleId", vehicleIdText);
+            AddQueryParameter(parameters, "driverId", driverIdText);
+            AddQueryParameter(parameters, "vehicleGroupId", vehicleGroupIdText);
+            AddQueryParameter(parameters, "status", status);
+            AddQueryParameter(parameters, "from", ToStartOfDay(fromDate)?.ToString("O", CultureInfo.InvariantCulture));
+            AddQueryParameter(parameters, "to", ToEndOfDay(toDate)?.ToString("O", CultureInfo.InvariantCulture));
+            AddQueryParameter(parameters, "limit", "100");
+
+            if (parameters.Count == 0)
+            {
+                return "/api/trips/export.csv";
+            }
+
+            return "/api/trips/export.csv?"
+                + string.Join("&", parameters.Select(parameter =>
+                    $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"));
+        }
+    }
+
+    private IEnumerable<VehicleDto> VehicleOptions =>
+        TryParseGuid(vehicleGroupIdText, out var groupId)
+            ? vehicles.Where(vehicle => vehicle.VehicleGroupId == groupId)
+            : vehicles;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFilterOptionsAsync();
+        await LoadTripsAsync();
+    }
+
+    private async Task LoadFilterOptionsAsync()
+    {
+        vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+        vehicles = (await VehicleService.ListActiveAsync()).ToList();
+        drivers = (await DriverService.ListActiveAsync()).ToList();
+    }
+
+    private async Task LoadTripsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            trips = (await TripHistoryService.ListAsync(new TripHistoryListRequest(
+                ParseGuid(vehicleIdText),
+                ParseGuid(driverIdText),
+                ParseGuid(vehicleGroupIdText),
+                string.IsNullOrWhiteSpace(status) ? null : status,
+                ToStartOfDay(fromDate),
+                ToEndOfDay(toDate),
+                100))).ToList();
+
+            await EnsureSelectedTripAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Trips could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        vehicleGroupIdText = null;
+        vehicleIdText = null;
+        driverIdText = null;
+        status = null;
+        fromDate = null;
+        toDate = null;
+        await LoadTripsAsync();
+    }
+
+    private async Task EnsureSelectedTripAsync()
+    {
+        if (selectedTripId is not null && trips.Any(trip => trip.TripId == selectedTripId.Value))
+        {
+            return;
+        }
+
+        var next = trips.FirstOrDefault();
+        if (next is null)
+        {
+            selectedTripId = null;
+            selectedTrip = null;
+            routePoints = [];
+            return;
+        }
+
+        await SelectTripAsync(next.TripId);
+    }
+
+    private async Task SelectTripAsync(Guid tripId)
+    {
+        selectedTripId = tripId;
+        selectedTrip = null;
+        routePoints = [];
+        isDetailLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            var detailResult = await TripHistoryService.GetAsync(tripId);
+            if (!detailResult.IsSuccess)
+            {
+                errorMessage = detailResult.Error?.Message;
+                return;
+            }
+
+            selectedTrip = detailResult.Value;
+
+            var routeResult = await TripHistoryService.ListRouteAsync(tripId);
+            if (!routeResult.IsSuccess)
+            {
+                errorMessage = routeResult.Error?.Message;
+                return;
+            }
+
+            routePoints = routeResult.Value.ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Trip detail could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isDetailLoading = false;
+        }
+    }
+
+    private static Guid? ParseGuid(string? value)
+    {
+        return TryParseGuid(value, out var parsed) ? parsed : null;
+    }
+
+    private static bool TryParseGuid(string? value, out Guid parsed)
+    {
+        return Guid.TryParse(value, out parsed);
+    }
+
+    private static DateTimeOffset? ToStartOfDay(DateTime? value)
+    {
+        return value is null ? null : new DateTimeOffset(value.Value.Date, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset? ToEndOfDay(DateTime? value)
+    {
+        return value is null
+            ? null
+            : new DateTimeOffset(value.Value.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+    }
+
+    private static string FormatRange(TripSummaryDto trip)
+    {
+        var start = trip.StartedAt.ToLocalTime().ToString("g");
+        var end = trip.EndedAt?.ToLocalTime().ToString("g") ?? "In progress";
+        return $"{start} - {end}";
+    }
+
+    private static string FormatDistance(double meters)
+    {
+        return meters >= 1000
+            ? $"{meters / 1000:F1} km"
+            : $"{meters:F0} m";
+    }
+
+    private static string FormatDuration(double seconds)
+    {
+        var duration = TimeSpan.FromSeconds(seconds);
+        return duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours}h {duration.Minutes}m"
+            : $"{duration.Minutes}m {duration.Seconds}s";
+    }
+
+    private static void AddQueryParameter(List<(string Name, string Value)> parameters, string name, string? value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            parameters.Add((name, value));
+        }
+    }
+}

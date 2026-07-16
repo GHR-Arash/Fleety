@@ -1,0 +1,264 @@
+@using Fleety.Application.LiveTracking
+@using Fleety.Application.Geofences
+@using Fleety.Domain.Geofences
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="panel live-map-panel" aria-label="Live map area">
+    <div class="live-map-surface">
+        <div class="live-map-canvas" @ref="mapElement" data-testid="live-map"></div>
+
+        @if (!string.IsNullOrWhiteSpace(mapError))
+        {
+            <div class="live-map-overlay">
+                <strong>Map unavailable</strong>
+                <span>@mapError</span>
+            </div>
+        }
+        else if (!HasMappableVehicles)
+        {
+            <div class="live-map-overlay">
+                <strong>No vehicle locations</strong>
+                <span>Vehicles without coordinates remain listed outside the map.</span>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private readonly LiveMapInterop mapInterop;
+    private ElementReference mapElement;
+    private bool isInitialized;
+    private bool updatePending = true;
+    private string? mapError;
+
+    public LiveMap()
+    {
+        mapInterop = new LiveMapInterop(() => JS);
+    }
+
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleSummaryDto> Vehicles { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<GeofenceDto> Geofences { get; set; } = [];
+
+    [Parameter]
+    public Guid? SelectedVehicleId { get; set; }
+
+    [Parameter]
+    public LiveVehicleDetailDto? SelectedVehicle { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<LiveVehicleTrailPointDto> Trail { get; set; } = [];
+
+    private bool HasMappableVehicles => Vehicles.Any(vehicle => vehicle.Latitude is not null && vehicle.Longitude is not null);
+
+    protected override void OnParametersSet()
+    {
+        updatePending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await mapInterop.InitializeAsync(mapElement);
+                isInitialized = true;
+            }
+            catch (JSException exception)
+            {
+                mapError = exception.Message;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+        }
+
+        if (!isInitialized || !updatePending)
+        {
+            return;
+        }
+
+        updatePending = false;
+
+        try
+        {
+            await mapInterop.UpdateAsync(ToMapState());
+            if (mapError is not null)
+            {
+                mapError = null;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (JSException exception)
+        {
+            mapError = exception.Message;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private LiveMapState ToMapState() =>
+        new(
+            Vehicles
+                .Where(vehicle => vehicle.Latitude is not null && vehicle.Longitude is not null)
+                .Select(vehicle => new LiveMapVehicle(
+                    vehicle.VehicleId,
+                    vehicle.PlateNumber,
+                    vehicle.Status,
+                    vehicle.Latitude!.Value,
+                    vehicle.Longitude!.Value,
+                    vehicle.SpeedKph,
+                    LiveTrackingUiFormat.LastUpdate(vehicle.DeviceTimestamp),
+                    LiveTrackingUiFormat.DriverDeviceSummary(vehicle)))
+                .ToArray(),
+            Geofences
+                .Select(geofence => new LiveMapGeofence(
+                    geofence.Id,
+                    geofence.Name,
+                    geofence.Category,
+                    geofence.ShapeType,
+                    geofence.CenterLatitude,
+                    geofence.CenterLongitude,
+                    geofence.RadiusMeters,
+                    geofence.PolygonVertices
+                        .OrderBy(vertex => vertex.Sequence)
+                        .Where(vertex => IsCoordinate(vertex.Longitude, vertex.Latitude))
+                        .ToArray(),
+                    geofence.VehicleGroupIds.Count))
+                .Where(geofence => geofence.IsMappable)
+                .ToArray(),
+            SelectedVehicleId,
+            SelectedVehicle is { Latitude: not null, Longitude: not null }
+                ? new LiveMapSelectedVehicle(
+                    SelectedVehicle.VehicleId,
+                    SelectedVehicle.PlateNumber,
+                    SelectedVehicle.Latitude.Value,
+                    SelectedVehicle.Longitude.Value)
+                : null,
+            Trail
+                .Select(point => new LiveMapTrailPoint(
+                    point.TelemetryRecordId,
+                    point.Latitude,
+                    point.Longitude,
+                    point.DeviceTimestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")))
+                .ToArray());
+
+    public async ValueTask DisposeAsync()
+    {
+        await mapInterop.DisposeAsync();
+    }
+
+    private sealed record LiveMapState(
+        IReadOnlyCollection<LiveMapVehicle> Vehicles,
+        IReadOnlyCollection<LiveMapGeofence> Geofences,
+        Guid? SelectedVehicleId,
+        LiveMapSelectedVehicle? SelectedVehicle,
+        IReadOnlyCollection<LiveMapTrailPoint> Trail);
+
+    private sealed record LiveMapVehicle(
+        Guid VehicleId,
+        string PlateNumber,
+        string Status,
+        double Latitude,
+        double Longitude,
+        double? SpeedKph,
+        string LastUpdate,
+        string DriverDevice);
+
+    private sealed record LiveMapSelectedVehicle(
+        Guid VehicleId,
+        string PlateNumber,
+        double Latitude,
+        double Longitude);
+
+    private sealed record LiveMapGeofence(
+        Guid GeofenceId,
+        string Name,
+        string Category,
+        string ShapeType,
+        double? CenterLatitude,
+        double? CenterLongitude,
+        double? RadiusMeters,
+        IReadOnlyCollection<GeofencePolygonVertexDto> PolygonVertices,
+        int VehicleGroupCount)
+    {
+        public bool IsMappable =>
+            ShapeType == GeofenceShapeTypes.Polygon
+                ? PolygonVertices.Count >= Geofence.MinimumPolygonVertexCount
+                : CenterLatitude is not null
+                    && CenterLongitude is not null
+                    && RadiusMeters is not null
+                    && IsCoordinate(CenterLongitude.Value, CenterLatitude.Value)
+                    && double.IsFinite(RadiusMeters.Value)
+                    && RadiusMeters.Value > 0;
+    }
+
+    private sealed record LiveMapTrailPoint(
+        Guid TelemetryRecordId,
+        double Latitude,
+        double Longitude,
+        string Timestamp);
+
+    private static bool IsCoordinate(double longitude, double latitude)
+    {
+        return double.IsFinite(longitude)
+            && double.IsFinite(latitude)
+            && longitude is >= -180 and <= 180
+            && latitude is >= -90 and <= 90;
+    }
+
+    private sealed class LiveMapInterop(Func<IJSRuntime> jsFactory) : IAsyncDisposable
+    {
+        internal const string ModulePath = "./Components/LiveTracking/LiveMap.razor.js";
+        internal const string InitializeMethod = "initialize";
+        internal const string UpdateMethod = "update";
+        internal const string DisposeMethod = "dispose";
+
+        private IJSObjectReference? module;
+        private ElementReference element;
+        private bool hasElement;
+
+        private async ValueTask<IJSObjectReference> GetModuleAsync() =>
+            module ??= await jsFactory().InvokeAsync<IJSObjectReference>("import", ModulePath);
+
+        public async ValueTask InitializeAsync(ElementReference element)
+        {
+            this.element = element;
+            hasElement = true;
+            var jsModule = await GetModuleAsync();
+            await jsModule.InvokeVoidAsync(InitializeMethod, element);
+        }
+
+        public async ValueTask UpdateAsync(LiveMapState state)
+        {
+            if (module is null || !hasElement)
+            {
+                return;
+            }
+
+            await module.InvokeVoidAsync(UpdateMethod, element, state);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (module is not null)
+                {
+                    if (hasElement)
+                    {
+                        await module.InvokeVoidAsync(DisposeMethod, element);
+                    }
+
+                    await module.DisposeAsync();
+                }
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

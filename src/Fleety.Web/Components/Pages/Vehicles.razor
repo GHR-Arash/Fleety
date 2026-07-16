@@ -1,0 +1,319 @@
+@page "/vehicles"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Fleet
+@inject VehicleService VehicleService
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Vehicles</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Vehicles</h1>
+            <p>Register and maintain active fleet assets.</p>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>@(editingVehicleId is null ? "Create Vehicle" : "Edit Vehicle")</h2>
+                @if (editingVehicleId is not null)
+                {
+                    <button class="secondary-button" type="button" @onclick="ResetForm">Cancel</button>
+                }
+            </div>
+
+            <EditForm Model="form" OnValidSubmit="SaveVehicleAsync" FormName="vehicle-registry">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>Vehicle Group</span>
+                    <InputSelect class="input" @bind-Value="form.VehicleGroupId">
+                        <option value="@Guid.Empty">Select group</option>
+                        @foreach (var group in groups)
+                        {
+                            <option value="@group.Id">@group.Name</option>
+                        }
+                    </InputSelect>
+                </label>
+
+                <label class="field">
+                    <span>Plate Number</span>
+                    <InputText class="input" @bind-Value="form.PlateNumber" />
+                </label>
+
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Manufacturer</span>
+                        <InputText class="input" @bind-Value="form.Manufacturer" />
+                    </label>
+                    <label class="field">
+                        <span>Model</span>
+                        <InputText class="input" @bind-Value="form.Model" />
+                    </label>
+                </div>
+
+                <div class="form-grid">
+                    <label class="field">
+                        <span>VIN</span>
+                        <InputText class="input" @bind-Value="form.Vin" />
+                    </label>
+                    <label class="field">
+                        <span>Year</span>
+                        <InputNumber class="input" @bind-Value="form.ProductionYear" />
+                    </label>
+                </div>
+
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Type</span>
+                        <InputText class="input" @bind-Value="form.Type" />
+                    </label>
+                    <label class="field">
+                        <span>Fuel</span>
+                        <InputText class="input" @bind-Value="form.FuelType" />
+                    </label>
+                </div>
+
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Odometer</span>
+                        <InputNumber class="input" @bind-Value="form.Odometer" />
+                    </label>
+                    <label class="field">
+                        <span>Engine Hours</span>
+                        <InputNumber class="input" @bind-Value="form.EngineHours" />
+                    </label>
+                </div>
+
+                <label class="field">
+                    <span>Capacity</span>
+                    <InputNumber class="input" @bind-Value="form.Capacity" />
+                </label>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="form-error">@errorMessage</p>
+                }
+
+                <button class="primary-button" type="submit" disabled="@isSaving">
+                    @(isSaving ? "Saving" : editingVehicleId is null ? "Create" : "Update")
+                </button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Vehicles</h2>
+                <span class="count">@vehicles.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading vehicles.</p>
+            }
+            else if (vehicles.Count == 0)
+            {
+                <p class="empty-text">No vehicles yet.</p>
+            }
+            else
+            {
+                <div class="data-list">
+                    @foreach (var vehicle in vehicles)
+                    {
+                        <article class="list-row" @key="vehicle.Id">
+                            <div class="row-main">
+                                <strong>@vehicle.PlateNumber</strong>
+                                <p>@VehicleSummary(vehicle)</p>
+                            </div>
+                            <div class="row-actions">
+                                <span class="status-pill">@vehicle.Status</span>
+                                <button class="secondary-button" type="button" @onclick="() => EditVehicle(vehicle)">Edit</button>
+                                <button class="danger-button" type="button" @onclick="() => ArchiveVehicleAsync(vehicle.Id)">Archive</button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly VehicleForm form = new();
+    private List<VehicleDto> vehicles = [];
+    private List<VehicleGroupDto> groups = [];
+    private Guid? editingVehicleId;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task SaveVehicleAsync()
+    {
+        if (form.VehicleGroupId == Guid.Empty)
+        {
+            errorMessage = "Vehicle group is required.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = editingVehicleId is null
+                ? await VehicleService.CreateAsync(ToCreateRequest())
+                : await VehicleService.UpdateAsync(ToUpdateRequest(editingVehicleId.Value));
+
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            ResetForm();
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ArchiveVehicleAsync(Guid vehicleId)
+    {
+        errorMessage = null;
+        var result = await VehicleService.ArchiveAsync(vehicleId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        if (editingVehicleId == vehicleId)
+        {
+            ResetForm();
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        groups = (await VehicleGroupService.ListAsync()).ToList();
+        vehicles = (await VehicleService.ListActiveAsync()).ToList();
+        isLoading = false;
+    }
+
+    private void EditVehicle(VehicleDto vehicle)
+    {
+        editingVehicleId = vehicle.Id;
+        form.VehicleGroupId = vehicle.VehicleGroupId;
+        form.PlateNumber = vehicle.PlateNumber;
+        form.Vin = vehicle.Vin;
+        form.Manufacturer = vehicle.Manufacturer;
+        form.Model = vehicle.Model;
+        form.ProductionYear = vehicle.ProductionYear;
+        form.Type = vehicle.Type;
+        form.FuelType = vehicle.FuelType;
+        form.Odometer = vehicle.Odometer;
+        form.EngineHours = vehicle.EngineHours;
+        form.Capacity = vehicle.Capacity;
+        errorMessage = null;
+    }
+
+    private void ResetForm()
+    {
+        editingVehicleId = null;
+        form.VehicleGroupId = groups.FirstOrDefault()?.Id ?? Guid.Empty;
+        form.PlateNumber = string.Empty;
+        form.Vin = null;
+        form.Manufacturer = null;
+        form.Model = null;
+        form.ProductionYear = null;
+        form.Type = null;
+        form.FuelType = null;
+        form.Odometer = null;
+        form.EngineHours = null;
+        form.Capacity = null;
+        errorMessage = null;
+    }
+
+    private CreateVehicleRequest ToCreateRequest() =>
+        new(
+            form.VehicleGroupId,
+            form.PlateNumber,
+            form.Vin,
+            form.Manufacturer,
+            form.Model,
+            form.ProductionYear,
+            form.Type,
+            form.FuelType,
+            form.Odometer,
+            form.EngineHours,
+            form.Capacity);
+
+    private UpdateVehicleRequest ToUpdateRequest(Guid vehicleId) =>
+        new(
+            vehicleId,
+            form.VehicleGroupId,
+            form.PlateNumber,
+            form.Vin,
+            form.Manufacturer,
+            form.Model,
+            form.ProductionYear,
+            form.Type,
+            form.FuelType,
+            form.Odometer,
+            form.EngineHours,
+            form.Capacity);
+
+    private string VehicleSummary(VehicleDto vehicle)
+    {
+        var name = string.Join(" ", new[] { vehicle.Manufacturer, vehicle.Model }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        var groupName = groups.FirstOrDefault(group => group.Id == vehicle.VehicleGroupId)?.Name ?? "Unassigned group";
+        return string.IsNullOrWhiteSpace(name) ? groupName : $"{name} - {groupName}";
+    }
+
+    private sealed class VehicleForm
+    {
+        public Guid VehicleGroupId { get; set; }
+
+        [Required]
+        [StringLength(40)]
+        public string PlateNumber { get; set; } = string.Empty;
+
+        [StringLength(64)]
+        public string? Vin { get; set; }
+
+        [StringLength(120)]
+        public string? Manufacturer { get; set; }
+
+        [StringLength(120)]
+        public string? Model { get; set; }
+
+        public int? ProductionYear { get; set; }
+
+        [StringLength(80)]
+        public string? Type { get; set; }
+
+        [StringLength(80)]
+        public string? FuelType { get; set; }
+
+        public decimal? Odometer { get; set; }
+
+        public decimal? EngineHours { get; set; }
+
+        public int? Capacity { get; set; }
+    }
+}
