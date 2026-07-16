@@ -135,8 +135,11 @@
 - Slice 32 verification passes with `.artifacts\release-bin-slice32\`: Release build succeeds with 0 warnings, full Release suite passes 348/348 tests, local PostgreSQL applies `AddAlerts`, and signed-in `/alerts` returns `200` with alert UI markup.
 - Slice 33 alert workflow hardening fixes alert read authorization to use the alert's stored vehicle-group context, maps invalid lifecycle transitions such as acknowledge-resolved to controlled API errors, and avoids audit records for repeated no-op acknowledge/resolve actions.
 - Slice 33 verification passes with `.artifacts\release-bin-slice33\`: Release build succeeds with 0 warnings and full Release suite passes 353/353 tests.
-- Configurable alert rules, notifications, alert assignment/notes/escalation, active schedule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is configurable alert rules/notifications, geofence hysteresis/debounce, real trip replay/mutation recalculation, or dedicated report aggregates.
+- Slice 34 alert rule management foundation adds durable geofence event alert rules, vehicle-group scoped rule assignments, suppression window configuration, and authenticated `/api/alert-rules` management endpoints.
+- Alert rules are not yet applied during telemetry ingestion; current geofence alert creation remains unchanged until rule evaluation and suppression are implemented.
+- Slice 34 verification passes with `.artifacts\release-bin-slice34\`: Release build succeeds with 0 warnings and full Release suite passes 371/371 tests.
+- Notifications, alert assignment/notes/escalation, active schedule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is applying configured alert rules/suppression during geofence alert creation, geofence hysteresis/debounce, real trip replay/mutation recalculation, or dedicated report aggregates.
 
 ## Open Decisions
 

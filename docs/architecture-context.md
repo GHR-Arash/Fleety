@@ -56,10 +56,13 @@
 - Geofence alert workflow foundation is implemented in `Fleety.Domain.Alerts`, `Fleety.Application.Alerts`, and `Fleety.Infrastructure.Alerts`.
 - Alerts are persisted in `fleety.alerts` with organization, vehicle, vehicle group, source type/event ID, optional geofence and telemetry source IDs, status lifecycle fields, timestamp, and coordinates.
 - Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events after geofence processing succeeds. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
+- Alert rule management foundation is implemented for geofence event rules.
+- Alert rules are persisted in `fleety.alert_rules` with assigned vehicle groups in `fleety.alert_rule_vehicle_group_assignments`; rules include type, severity, geofence event mode, suppression window, status, and timestamps.
+- Alert rule management APIs are exposed at authenticated `/api/alert-rules` endpoints for list, create, detail, update, and status changes.
 - Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
 - Protected `/alerts` UI lists and filters alerts and supports acknowledge/resolve actions.
-- Configurable alert rules, notification delivery, alert assignment, notes, active schedule evaluation, duplicate suppression windows, and GPS-noise hysteresis are still deferred.
+- Rule evaluation during telemetry processing, notification delivery, alert assignment, notes, active schedule evaluation, duplicate suppression enforcement, and GPS-noise hysteresis are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

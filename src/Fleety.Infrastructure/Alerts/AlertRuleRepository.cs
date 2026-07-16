@@ -1,0 +1,47 @@
+using Fleety.Application.Alerts;
+using Fleety.Domain.Alerts;
+using Fleety.Domain.Identity;
+using Fleety.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Fleety.Infrastructure.Alerts;
+
+public sealed class AlertRuleRepository(FleetyDbContext dbContext) : IAlertRuleRepository
+{
+    public async Task AddAsync(AlertRule alertRule, CancellationToken cancellationToken)
+    {
+        await dbContext.AlertRules.AddAsync(alertRule, cancellationToken);
+    }
+
+    public Task<AlertRule?> GetByIdAsync(
+        OrganizationId organizationId,
+        AlertRuleId alertRuleId,
+        CancellationToken cancellationToken)
+    {
+        return dbContext.AlertRules
+            .Include(alertRule => alertRule.VehicleGroupAssignments)
+            .SingleOrDefaultAsync(
+                alertRule =>
+                    alertRule.OrganizationId == organizationId
+                    && alertRule.Id == alertRuleId,
+                cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<AlertRule>> ListNonArchivedByOrganizationAsync(
+        OrganizationId organizationId,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.AlertRules
+            .Include(alertRule => alertRule.VehicleGroupAssignments)
+            .Where(alertRule =>
+                alertRule.OrganizationId == organizationId
+                && alertRule.Status != AlertRuleStatuses.Archived)
+            .OrderBy(alertRule => alertRule.Name)
+            .ToArrayAsync(cancellationToken);
+    }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        return dbContext.SaveChangesAsync(cancellationToken);
+    }
+}

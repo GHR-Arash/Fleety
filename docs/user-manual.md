@@ -280,6 +280,16 @@ The preview and export use the same authorization scope as the geofence event hi
 
 Use `/alerts` in the browser to review and act on geofence alerts.
 
+Alert rule endpoints:
+
+- `GET /api/alert-rules`
+- `POST /api/alert-rules`
+- `GET /api/alert-rules/{alertRuleId}`
+- `PATCH /api/alert-rules/{alertRuleId}`
+- `PATCH /api/alert-rules/{alertRuleId}/status`
+
+Alert rules currently support geofence event rules with a name, severity, geofence event mode, suppression window seconds, status, and assigned vehicle groups. Geofence event mode supports `Entered`, `Exited`, and `EnteredOrExited`. Rule management is available before rule evaluation; current geofence alerts are still created by the existing geofence alert workflow until rule evaluation is implemented.
+
 Alert endpoints:
 
 - `GET /api/alerts`
@@ -290,7 +300,7 @@ Alert endpoints:
 
 The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from persisted geofence events. Configurable alert rules, notification delivery, assignment, notes, escalation, schedules, duplicate suppression windows, and GPS-noise hysteresis are not implemented yet.
+Geofence entered/exited alerts are created automatically from persisted geofence events. Notification delivery, assignment, notes, escalation, schedules, active rule evaluation, duplicate suppression windows, and GPS-noise hysteresis are not implemented yet.
 
 ## Trip History UI
 

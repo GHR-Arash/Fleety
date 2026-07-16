@@ -163,6 +163,11 @@
 - Invalid alert lifecycle transitions return controlled application errors; acknowledging a resolved alert maps to HTTP `409 Conflict`.
 - Repeated no-op acknowledge/resolve actions return the current alert state without writing extra audit records.
 - Slice 33 verification passes with `.artifacts\release-bin-slice33\`: Release build succeeds with 0 warnings and full Release suite passes 353/353 tests.
+- Slice 34 alert rule management foundation is implemented.
+- `AddAlertRules` migration adds `fleety.alert_rules` and `fleety.alert_rule_vehicle_group_assignments`.
+- Authenticated `/api/alert-rules` list/create/detail/update/status endpoints manage geofence event rules with severity, geofence event mode, suppression window, status, and vehicle-group scope.
+- Alert rule management is durable but not yet applied during telemetry ingestion; duplicate suppression evaluation remains deferred.
+- Slice 34 verification passes with `.artifacts\release-bin-slice34\`: Release build succeeds with 0 warnings and full Release suite passes 371/371 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -173,8 +178,9 @@ Phase 2 should continue with historical activity workflows:
 
 1. Define and implement real trip replay/mutation semantics, if recalculation should change stored trips.
 2. Dedicated report aggregate queries if preview-row summaries become insufficient.
-3. Configurable alert rules, notifications, alert assignment, notes, escalation, and schedules.
-4. GPS-noise hysteresis or boundary debounce for geofence events.
+3. Apply configured alert rules during geofence alert creation and enforce suppression windows.
+4. Notifications, alert assignment, notes, escalation, and schedules.
+5. GPS-noise hysteresis or boundary debounce for geofence events.
 
 ## Phase 1 Non-Goals
 

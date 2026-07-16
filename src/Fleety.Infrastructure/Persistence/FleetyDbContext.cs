@@ -54,6 +54,11 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
 
     public DbSet<Alert> Alerts => Set<Alert>();
 
+    public DbSet<AlertRule> AlertRules => Set<AlertRule>();
+
+    public DbSet<AlertRuleVehicleGroupAssignment> AlertRuleVehicleGroupAssignments =>
+        Set<AlertRuleVehicleGroupAssignment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -937,6 +942,87 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 alert.VehicleGroupId,
                 alert.Status
             });
+        });
+
+        modelBuilder.Entity<AlertRule>(builder =>
+        {
+            builder.ToTable("alert_rules");
+
+            builder.HasKey(alertRule => alertRule.Id);
+
+            builder.Property(alertRule => alertRule.Id)
+                .HasConversion(
+                    alertRuleId => alertRuleId.Value,
+                    value => new AlertRuleId(value));
+
+            builder.Property(alertRule => alertRule.OrganizationId)
+                .HasConversion(
+                    organizationId => organizationId.Value,
+                    value => new OrganizationId(value));
+
+            builder.Property(alertRule => alertRule.Name)
+                .HasMaxLength(AlertRule.NameMaxLength)
+                .IsRequired();
+
+            builder.Property(alertRule => alertRule.RuleType)
+                .HasMaxLength(AlertRule.RuleTypeMaxLength)
+                .IsRequired();
+
+            builder.Property(alertRule => alertRule.Severity)
+                .HasMaxLength(AlertRule.SeverityMaxLength)
+                .IsRequired();
+
+            builder.Property(alertRule => alertRule.Status)
+                .HasMaxLength(AlertRule.StatusMaxLength)
+                .IsRequired();
+
+            builder.Property(alertRule => alertRule.GeofenceEventMode)
+                .HasMaxLength(AlertRule.GeofenceEventModeMaxLength)
+                .IsRequired();
+
+            builder.HasMany(alertRule => alertRule.VehicleGroupAssignments)
+                .WithOne()
+                .HasForeignKey(assignment => assignment.AlertRuleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Navigation(alertRule => alertRule.VehicleGroupAssignments)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            builder.HasIndex(alertRule => new
+            {
+                alertRule.OrganizationId,
+                alertRule.RuleType,
+                alertRule.Status
+            });
+
+            builder.HasIndex(alertRule => new
+            {
+                alertRule.OrganizationId,
+                alertRule.Name
+            });
+        });
+
+        modelBuilder.Entity<AlertRuleVehicleGroupAssignment>(builder =>
+        {
+            builder.ToTable("alert_rule_vehicle_group_assignments");
+
+            builder.HasKey(assignment => new
+            {
+                assignment.AlertRuleId,
+                assignment.VehicleGroupId
+            });
+
+            builder.Property(assignment => assignment.AlertRuleId)
+                .HasConversion(
+                    alertRuleId => alertRuleId.Value,
+                    value => new AlertRuleId(value));
+
+            builder.Property(assignment => assignment.VehicleGroupId)
+                .HasConversion(
+                    vehicleGroupId => vehicleGroupId.Value,
+                    value => new VehicleGroupId(value));
+
+            builder.HasIndex(assignment => assignment.VehicleGroupId);
         });
     }
 }

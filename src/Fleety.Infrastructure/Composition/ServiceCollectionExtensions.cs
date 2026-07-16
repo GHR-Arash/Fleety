@@ -66,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IGeofenceEventHistoryRepository, GeofenceEventHistoryRepository>();
         services.AddScoped<IAlertRepository, AlertRepository>();
         services.AddScoped<IAlertReadRepository, AlertReadRepository>();
+        services.AddScoped<IAlertRuleRepository, AlertRuleRepository>();
 
         return services;
     }

@@ -105,6 +105,75 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.ToTable("alerts", "fleety");
                 });
 
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GeofenceEventMode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RuleType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("SuppressionWindowSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Name");
+
+                    b.HasIndex("OrganizationId", "RuleType", "Status");
+
+                    b.ToTable("alert_rules", "fleety");
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertRuleVehicleGroupAssignment", b =>
+                {
+                    b.Property<Guid>("AlertRuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VehicleGroupId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AlertRuleId", "VehicleGroupId");
+
+                    b.HasIndex("VehicleGroupId");
+
+                    b.ToTable("alert_rule_vehicle_group_assignments", "fleety");
+                });
+
             modelBuilder.Entity("Fleety.Domain.Auditing.AuditRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1044,6 +1113,15 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", "fleety");
                 });
 
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertRuleVehicleGroupAssignment", b =>
+                {
+                    b.HasOne("Fleety.Domain.Alerts.AlertRule", null)
+                        .WithMany("VehicleGroupAssignments")
+                        .HasForeignKey("AlertRuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fleety.Domain.Geofences.GeofencePolygonVertex", b =>
                 {
                     b.HasOne("Fleety.Domain.Geofences.Geofence", null)
@@ -1120,6 +1198,11 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertRule", b =>
+                {
+                    b.Navigation("VehicleGroupAssignments");
                 });
 
             modelBuilder.Entity("Fleety.Domain.Geofences.Geofence", b =>
