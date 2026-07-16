@@ -55,14 +55,16 @@
 - `LiveMap.razor.js` renders circular geofences as approximate radius-true GeoJSON polygons and stored polygon geofences from ordered vertices, with fill/outline layers, labels, and click popups. Geofence layers are below vehicle and trail layers.
 - Geofence alert workflow foundation is implemented in `Fleety.Domain.Alerts`, `Fleety.Application.Alerts`, and `Fleety.Infrastructure.Alerts`.
 - Alerts are persisted in `fleety.alerts` with organization, vehicle, vehicle group, source type/event ID, optional geofence and telemetry source IDs, status lifecycle fields, timestamp, and coordinates.
-- Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events after geofence processing succeeds. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
+- Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events only when active geofence alert rules assigned to the vehicle's group match the event mode. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
 - Alert rule management foundation is implemented for geofence event rules.
 - Alert rules are persisted in `fleety.alert_rules` with assigned vehicle groups in `fleety.alert_rule_vehicle_group_assignments`; rules include type, severity, geofence event mode, suppression window, status, and timestamps.
 - Alert rule management APIs are exposed at authenticated `/api/alert-rules` endpoints for list, create, detail, update, and status changes.
+- Geofence alert rule evaluation runs in `Fleety.Processing.Alerts.GeofenceAlertCreator`; matching active rules create rule-linked alerts using the rule severity.
+- Duplicate geofence alert suppression checks active open/acknowledged alerts for the same organization, rule, vehicle, geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
 - Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
 - Protected `/alerts` UI lists and filters alerts and supports acknowledge/resolve actions.
-- Rule evaluation during telemetry processing, notification delivery, alert assignment, notes, active schedule evaluation, duplicate suppression enforcement, and GPS-noise hysteresis are still deferred.
+- Non-geofence rule evaluation, notification delivery, alert assignment, notes, active schedule evaluation, and GPS-noise hysteresis are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

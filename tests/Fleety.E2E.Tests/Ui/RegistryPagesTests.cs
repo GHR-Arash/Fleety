@@ -1108,6 +1108,17 @@ public sealed class RegistryPagesTests
                 && alert.SourceType == sourceType
                 && alert.SourceEventId == sourceEventId));
 
+        public Task<bool> ExistsActiveWithinSuppressionWindowAsync(
+            OrganizationId organizationId,
+            AlertRuleId alertRuleId,
+            VehicleId vehicleId,
+            GeofenceId? geofenceId,
+            string sourceType,
+            DateTimeOffset from,
+            DateTimeOffset to,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
@@ -1152,6 +1163,7 @@ public sealed class RegistryPagesTests
                 "Operations",
                 alert.SourceType,
                 alert.SourceEventId,
+                alert.AlertRuleId?.Value,
                 alert.SourceTelemetryRecordId?.Value,
                 alert.Title,
                 alert.Severity,

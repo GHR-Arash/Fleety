@@ -24,7 +24,15 @@ public sealed class AlertReadRepositoryTests
         var allowedVehicle = NewVehicle(organizationId, allowedGroup.Id, "ALLOW");
         var blockedVehicle = NewVehicle(organizationId, blockedGroup.Id, "BLOCK");
         var geofence = NewGeofence(organizationId, allowedGroup.Id);
-        var allowedAlert = NewAlert(organizationId, allowedVehicle.Id, allowedGroup.Id, geofence.Id, "Allowed alert", Timestamp(11));
+        var alertRuleId = AlertRuleId.New();
+        var allowedAlert = NewAlert(
+            organizationId,
+            allowedVehicle.Id,
+            allowedGroup.Id,
+            geofence.Id,
+            "Allowed alert",
+            Timestamp(11),
+            alertRuleId: alertRuleId);
         var blockedAlert = NewAlert(organizationId, blockedVehicle.Id, blockedGroup.Id, geofence.Id, "Blocked alert", Timestamp(12));
 
         database.Context.AddRange(
@@ -44,6 +52,7 @@ public sealed class AlertReadRepositoryTests
 
         var row = Assert.Single(results);
         Assert.Equal(allowedAlert.Id.Value, row.AlertId);
+        Assert.Equal(alertRuleId.Value, row.AlertRuleId);
         Assert.Equal("ALLOW", row.PlateNumber);
         Assert.Equal("Depot", row.GeofenceName);
     }
@@ -70,6 +79,64 @@ public sealed class AlertReadRepositoryTests
 
         database.Context.Alerts.Add(duplicate);
         await Assert.ThrowsAsync<DbUpdateException>(() => database.Context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task AlertRepository_FindsActiveAlertsWithinSuppressionWindow()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var group = NewGroup(organizationId, "Primary");
+        var vehicle = NewVehicle(organizationId, group.Id, "FLT-100");
+        var geofence = NewGeofence(organizationId, group.Id);
+        var alertRuleId = AlertRuleId.New();
+        var activeAlert = NewAlert(
+            organizationId,
+            vehicle.Id,
+            group.Id,
+            geofence.Id,
+            "Active",
+            Timestamp(11),
+            alertRuleId: alertRuleId);
+        var resolvedAlert = NewAlert(
+            organizationId,
+            vehicle.Id,
+            group.Id,
+            geofence.Id,
+            "Resolved",
+            Timestamp(12),
+            alertRuleId: alertRuleId);
+        resolvedAlert.Resolve(UserId.New(), Timestamp(13));
+        database.Context.AddRange(
+            new Organization(organizationId, "Org", "UTC"),
+            group,
+            vehicle,
+            geofence,
+            activeAlert,
+            resolvedAlert);
+        await database.Context.SaveChangesAsync();
+
+        var found = await database.Repository.ExistsActiveWithinSuppressionWindowAsync(
+            organizationId,
+            alertRuleId,
+            vehicle.Id,
+            geofence.Id,
+            AlertSourceTypes.GeofenceEvent,
+            Timestamp(10),
+            Timestamp(12),
+            CancellationToken.None);
+        var outsideWindow = await database.Repository.ExistsActiveWithinSuppressionWindowAsync(
+            organizationId,
+            alertRuleId,
+            vehicle.Id,
+            geofence.Id,
+            AlertSourceTypes.GeofenceEvent,
+            Timestamp(12),
+            Timestamp(13),
+            CancellationToken.None);
+
+        Assert.True(found);
+        Assert.False(outsideWindow);
     }
 
     [Fact]
@@ -146,7 +213,8 @@ public sealed class AlertReadRepositoryTests
         GeofenceId geofenceId,
         string title,
         DateTimeOffset occurredAt,
-        Guid? sourceEventId = null) =>
+        Guid? sourceEventId = null,
+        AlertRuleId? alertRuleId = null) =>
         new(
             AlertId.New(),
             organizationId,
@@ -161,7 +229,8 @@ public sealed class AlertReadRepositoryTests
             occurredAt,
             35.6892,
             51.3890,
-            occurredAt);
+            occurredAt,
+            alertRuleId);
 
     private static DateTimeOffset Timestamp(int hour) =>
         new(2026, 7, 15, hour, 0, 0, TimeSpan.Zero);

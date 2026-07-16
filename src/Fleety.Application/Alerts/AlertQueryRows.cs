@@ -22,6 +22,7 @@ public sealed record AlertReadModel(
     string? GeofenceCategory,
     string SourceType,
     Guid SourceEventId,
+    Guid? AlertRuleId,
     Guid? SourceTelemetryRecordId,
     string Title,
     string Severity,

@@ -136,10 +136,12 @@
 - Slice 33 alert workflow hardening fixes alert read authorization to use the alert's stored vehicle-group context, maps invalid lifecycle transitions such as acknowledge-resolved to controlled API errors, and avoids audit records for repeated no-op acknowledge/resolve actions.
 - Slice 33 verification passes with `.artifacts\release-bin-slice33\`: Release build succeeds with 0 warnings and full Release suite passes 353/353 tests.
 - Slice 34 alert rule management foundation adds durable geofence event alert rules, vehicle-group scoped rule assignments, suppression window configuration, and authenticated `/api/alert-rules` management endpoints.
-- Alert rules are not yet applied during telemetry ingestion; current geofence alert creation remains unchanged until rule evaluation and suppression are implemented.
 - Slice 34 verification passes with `.artifacts\release-bin-slice34\`: Release build succeeds with 0 warnings and full Release suite passes 371/371 tests.
-- Notifications, alert assignment/notes/escalation, active schedule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is applying configured alert rules/suppression during geofence alert creation, geofence hysteresis/debounce, real trip replay/mutation recalculation, or dedicated report aggregates.
+- Slice 35 alert rule evaluation and suppression applies configured active geofence event rules during telemetry-driven alert creation. Matching rules create rule-linked alerts using rule severity; no matching active rule means no geofence alert.
+- Duplicate geofence alert suppression is scoped to active open/acknowledged alerts for the same organization, alert rule, vehicle, geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
+- Slice 35 verification passes with `.artifacts\release-bin-slice35\`: Release build succeeds with 0 warnings and full Release suite passes 378/378 tests.
+- Notifications, alert assignment/notes/escalation, active schedule evaluation, non-geofence rule evaluation, GPS-noise hysteresis, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is geofence hysteresis/debounce, real trip replay/mutation recalculation, dedicated report aggregates, notification delivery, or alert assignment/notes/escalation.
 
 ## Open Decisions
 

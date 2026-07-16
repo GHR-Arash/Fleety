@@ -30,7 +30,8 @@ public sealed class Alert
         DateTimeOffset occurredAt,
         double? latitude,
         double? longitude,
-        DateTimeOffset createdAt)
+        DateTimeOffset createdAt,
+        AlertRuleId? alertRuleId = null)
     {
         if (id.Value == Guid.Empty)
         {
@@ -68,6 +69,7 @@ public sealed class Alert
         VehicleGroupId = vehicleGroupId;
         SourceType = sourceType;
         SourceEventId = sourceEventId;
+        AlertRuleId = alertRuleId;
         GeofenceId = geofenceId;
         SourceTelemetryRecordId = sourceTelemetryRecordId;
         Title = TrimRequired(title, TitleMaxLength, nameof(title));
@@ -91,6 +93,8 @@ public sealed class Alert
     public string SourceType { get; private set; } = string.Empty;
 
     public Guid SourceEventId { get; private set; }
+
+    public AlertRuleId? AlertRuleId { get; private set; }
 
     public GeofenceId? GeofenceId { get; private set; }
 

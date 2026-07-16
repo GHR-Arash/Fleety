@@ -19,7 +19,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Geofence management UI and APIs
 - Geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
-- Geofence alert list, acknowledgement, and resolution workflow
+- Geofence alert rule management, duplicate suppression, list, acknowledgement, and resolution workflow
 
 Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation request actions are audit logged internally. There is no user-facing audit log page yet.
 
@@ -248,7 +248,7 @@ Geofence management endpoints:
 
 Geofences must be assigned to at least one vehicle group. Circle create and update requests include name, category, center latitude/longitude, radius meters, and vehicle group IDs. Polygon create and update requests include name, category, ordered vertices, and vehicle group IDs. Status changes currently support active/inactive management.
 
-Geofence entry/exit events are generated internally from accepted telemetry for active circle and polygon geofences. Persisted entered/exited events are published to connected live tracking clients and create open alerts. Direct vehicle-level geofence assignment and advanced polygon editing such as drag handles, snapping, undo, and GeoJSON import/export are not implemented yet.
+Geofence entry/exit events are generated internally from accepted telemetry for active circle and polygon geofences. Persisted entered/exited events are published to connected live tracking clients. Matching active alert rules create open alerts. Direct vehicle-level geofence assignment and advanced polygon editing such as drag handles, snapping, undo, and GeoJSON import/export are not implemented yet.
 
 ## Geofence Event History APIs
 
@@ -288,7 +288,11 @@ Alert rule endpoints:
 - `PATCH /api/alert-rules/{alertRuleId}`
 - `PATCH /api/alert-rules/{alertRuleId}/status`
 
-Alert rules currently support geofence event rules with a name, severity, geofence event mode, suppression window seconds, status, and assigned vehicle groups. Geofence event mode supports `Entered`, `Exited`, and `EnteredOrExited`. Rule management is available before rule evaluation; current geofence alerts are still created by the existing geofence alert workflow until rule evaluation is implemented.
+Alert rules currently support geofence event rules with a name, severity, geofence event mode, suppression window seconds, status, and assigned vehicle groups. Geofence event mode supports `Entered`, `Exited`, and `EnteredOrExited`.
+
+Accepted telemetry creates geofence alerts only when a persisted geofence entered/exited event matches at least one active rule assigned to the vehicle's group. The created alert uses the matching rule severity and stores the source rule ID for traceability. Multiple matching active rules can create multiple alerts for the same geofence event.
+
+`SuppressionWindowSeconds` prevents duplicate active alerts for the same rule, vehicle, geofence, and source type within the configured event-time window. Open and acknowledged alerts suppress later matches; resolved alerts do not. A value of `0` disables suppression beyond source-event idempotency.
 
 Alert endpoints:
 
@@ -300,7 +304,7 @@ Alert endpoints:
 
 The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from persisted geofence events. Notification delivery, assignment, notes, escalation, schedules, active rule evaluation, duplicate suppression windows, and GPS-noise hysteresis are not implemented yet.
+Geofence entered/exited alerts are created automatically from persisted geofence events when active matching alert rules exist. Notification delivery, assignment, notes, escalation, schedules, non-geofence rule evaluation, and GPS-noise hysteresis are not implemented yet.
 
 ## Trip History UI
 
@@ -370,4 +374,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Configurable alert rules, notifications, alert assignment/notes/escalation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, geofence hysteresis/debounce, and maintenance
+- Notifications, alert assignment/notes/escalation, non-geofence alert rule evaluation, trip replay/mutation recalculation, direct vehicle-level geofence assignment, advanced polygon editing tools, geofence hysteresis/debounce, and maintenance

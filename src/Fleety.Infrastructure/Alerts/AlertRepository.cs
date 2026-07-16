@@ -1,5 +1,7 @@
 using Fleety.Application.Alerts;
 using Fleety.Domain.Alerts;
+using Fleety.Domain.Fleet;
+using Fleety.Domain.Geofences;
 using Fleety.Domain.Identity;
 using Fleety.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +37,34 @@ public sealed class AlertRepository(FleetyDbContext dbContext) : IAlertRepositor
                 && alert.SourceType == sourceType
                 && alert.SourceEventId == sourceEventId,
             cancellationToken);
+    }
+
+    public Task<bool> ExistsActiveWithinSuppressionWindowAsync(
+        OrganizationId organizationId,
+        AlertRuleId alertRuleId,
+        VehicleId vehicleId,
+        GeofenceId? geofenceId,
+        string sourceType,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        CancellationToken cancellationToken)
+    {
+        string[] activeStatuses = [AlertStatuses.Open, AlertStatuses.Acknowledged];
+
+        return dbContext.Alerts
+            .Where(alert =>
+                alert.OrganizationId == organizationId
+                && alert.VehicleId == vehicleId
+                && alert.SourceType == sourceType)
+            .Where(alert => activeStatuses.Contains(alert.Status))
+            .AsAsyncEnumerable()
+            .AnyAsync(alert =>
+                alert.AlertRuleId == alertRuleId
+                && alert.GeofenceId == geofenceId
+                && alert.OccurredAt >= from
+                && alert.OccurredAt <= to,
+                cancellationToken)
+            .AsTask();
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)

@@ -60,6 +60,44 @@ public sealed class AlertRuleRepositoryTests
         Assert.Equal(active.Id, Assert.Single(results).Id);
     }
 
+    [Fact]
+    public async Task ListActiveGeofenceRulesForVehicleGroupAsync_ReturnsOnlyActiveRulesForGroup()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var otherOrganizationId = OrganizationId.New();
+        var targetGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var otherGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Maintenance");
+        var otherOrganizationGroup = new VehicleGroup(VehicleGroupId.New(), otherOrganizationId, "Other");
+        var active = NewRule(organizationId, [targetGroup.Id], "Active");
+        var inactive = NewRule(organizationId, [targetGroup.Id], "Inactive");
+        inactive.ChangeStatus(AlertRuleStatuses.Inactive);
+        var archived = NewRule(organizationId, [targetGroup.Id], "Archived");
+        archived.Archive();
+        var wrongGroup = NewRule(organizationId, [otherGroup.Id], "Wrong group");
+        var wrongOrganization = NewRule(otherOrganizationId, [otherOrganizationGroup.Id], "Wrong org");
+        database.Context.AddRange(
+            new Organization(organizationId, "Org", "UTC"),
+            new Organization(otherOrganizationId, "Other Org", "UTC"),
+            targetGroup,
+            otherGroup,
+            otherOrganizationGroup,
+            active,
+            inactive,
+            archived,
+            wrongGroup,
+            wrongOrganization);
+        await database.Context.SaveChangesAsync();
+
+        var results = await database.Repository.ListActiveGeofenceRulesForVehicleGroupAsync(
+            organizationId,
+            targetGroup.Id,
+            CancellationToken.None);
+
+        Assert.Equal(active.Id, Assert.Single(results).Id);
+    }
+
+
     private static AlertRule NewRule(
         OrganizationId organizationId,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,

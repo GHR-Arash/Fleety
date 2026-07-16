@@ -28,7 +28,8 @@ public sealed record AlertDto(
     DateTimeOffset? AcknowledgedAt,
     Guid? AcknowledgedByUserId,
     DateTimeOffset? ResolvedAt,
-    Guid? ResolvedByUserId);
+    Guid? ResolvedByUserId,
+    Guid? AlertRuleId = null);
 
 public sealed record AlertVehicleDto(
     Guid Id,

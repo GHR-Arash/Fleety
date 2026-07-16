@@ -1,4 +1,5 @@
 using Fleety.Domain.Alerts;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
 
 namespace Fleety.Application.Alerts;
@@ -14,6 +15,14 @@ public interface IAlertRuleRepository
 
     Task<IReadOnlyCollection<AlertRule>> ListNonArchivedByOrganizationAsync(
         OrganizationId organizationId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lists active geofence event rules assigned to a vehicle group.
+    /// </summary>
+    Task<IReadOnlyCollection<AlertRule>> ListActiveGeofenceRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
         CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);

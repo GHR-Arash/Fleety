@@ -20,6 +20,15 @@ public sealed class AlertTests
     }
 
     [Fact]
+    public void Constructor_CapturesAlertRuleLink()
+    {
+        var alertRuleId = AlertRuleId.New();
+        var alert = NewAlert(alertRuleId);
+
+        Assert.Equal(alertRuleId, alert.AlertRuleId);
+    }
+
+    [Fact]
     public void Acknowledge_MovesOpenAlertToAcknowledged()
     {
         var alert = NewAlert();
@@ -57,7 +66,7 @@ public sealed class AlertTests
         Assert.Throws<InvalidOperationException>(() => alert.Acknowledge(UserId.New(), Timestamp(14)));
     }
 
-    private static Alert NewAlert() =>
+    private static Alert NewAlert(AlertRuleId? alertRuleId = null) =>
         new(
             AlertId.New(),
             OrganizationId.New(),
@@ -72,7 +81,8 @@ public sealed class AlertTests
             Timestamp(11),
             35.6892,
             51.3890,
-            Timestamp(11));
+            Timestamp(11),
+            alertRuleId);
 
     private static DateTimeOffset Timestamp(int hour) =>
         new(2026, 7, 15, hour, 0, 0, TimeSpan.Zero);

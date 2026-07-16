@@ -886,6 +886,11 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                     vehicleGroupId => vehicleGroupId.Value,
                     value => new VehicleGroupId(value));
 
+            builder.Property(alert => alert.AlertRuleId)
+                .HasConversion(
+                    alertRuleId => alertRuleId.HasValue ? alertRuleId.Value.Value : (Guid?)null,
+                    value => value.HasValue ? new AlertRuleId(value.Value) : null);
+
             builder.Property(alert => alert.GeofenceId)
                 .HasConversion(
                     geofenceId => geofenceId.HasValue ? geofenceId.Value.Value : (Guid?)null,
@@ -941,6 +946,17 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 alert.OrganizationId,
                 alert.VehicleGroupId,
                 alert.Status
+            });
+
+            builder.HasIndex(alert => new
+            {
+                alert.OrganizationId,
+                alert.AlertRuleId,
+                alert.VehicleId,
+                alert.GeofenceId,
+                alert.SourceType,
+                alert.Status,
+                alert.OccurredAt
             });
         });
 

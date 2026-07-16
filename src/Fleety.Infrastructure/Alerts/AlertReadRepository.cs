@@ -136,6 +136,7 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
             geofence?.Category,
             alert.SourceType,
             alert.SourceEventId,
+            alert.AlertRuleId?.Value,
             alert.SourceTelemetryRecordId?.Value,
             alert.Title,
             alert.Severity,

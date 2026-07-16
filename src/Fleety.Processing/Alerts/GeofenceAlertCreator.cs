@@ -2,12 +2,14 @@ using Fleety.Application.Alerts;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
 using Fleety.Domain.Alerts;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Geofences;
 
 namespace Fleety.Processing.Alerts;
 
 public sealed class GeofenceAlertCreator(
     IAlertRepository alerts,
+    IAlertRuleRepository alertRules,
     ILiveTrackingRepository liveTracking,
     IGeofenceRepository geofences)
     : IGeofenceAlertCreator
@@ -51,30 +53,75 @@ public sealed class GeofenceAlertCreator(
                 throw new InvalidOperationException("Geofence was not found for geofence alert creation.");
             }
 
-            await alerts.AddAsync(
-                new Alert(
-                    AlertId.New(),
-                    geofenceEvent.OrganizationId,
-                    geofenceEvent.VehicleId,
-                    new(vehicle.VehicleGroupId),
-                    AlertSourceTypes.GeofenceEvent,
-                    geofenceEvent.Id.Value,
-                    geofenceEvent.GeofenceId,
-                    geofenceEvent.SourceTelemetryRecordId,
-                    CreateTitle(geofenceEvent, geofence.Name, vehicle.PlateNumber),
-                    AlertSeverities.Medium,
-                    geofenceEvent.OccurredAt,
-                    geofenceEvent.Latitude,
-                    geofenceEvent.Longitude,
-                    DateTimeOffset.UtcNow),
+            var vehicleGroupId = new VehicleGroupId(vehicle.VehicleGroupId);
+            var rules = await alertRules.ListActiveGeofenceRulesForVehicleGroupAsync(
+                geofenceEvent.OrganizationId,
+                vehicleGroupId,
                 cancellationToken);
-            hasChanges = true;
+
+            foreach (var rule in rules.Where(rule => MatchesEventMode(rule, geofenceEvent)))
+            {
+                if (await IsSuppressedAsync(rule, geofenceEvent, cancellationToken))
+                {
+                    continue;
+                }
+
+                await alerts.AddAsync(
+                    new Alert(
+                        AlertId.New(),
+                        geofenceEvent.OrganizationId,
+                        geofenceEvent.VehicleId,
+                        vehicleGroupId,
+                        AlertSourceTypes.GeofenceEvent,
+                        geofenceEvent.Id.Value,
+                        geofenceEvent.GeofenceId,
+                        geofenceEvent.SourceTelemetryRecordId,
+                        CreateTitle(geofenceEvent, geofence.Name, vehicle.PlateNumber),
+                        rule.Severity,
+                        geofenceEvent.OccurredAt,
+                        geofenceEvent.Latitude,
+                        geofenceEvent.Longitude,
+                        DateTimeOffset.UtcNow,
+                        rule.Id),
+                    cancellationToken);
+                hasChanges = true;
+            }
         }
 
         if (hasChanges)
         {
             await alerts.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private async Task<bool> IsSuppressedAsync(
+        AlertRule rule,
+        GeofenceEvent geofenceEvent,
+        CancellationToken cancellationToken)
+    {
+        if (rule.SuppressionWindowSeconds == 0)
+        {
+            return false;
+        }
+
+        return await alerts.ExistsActiveWithinSuppressionWindowAsync(
+            geofenceEvent.OrganizationId,
+            rule.Id,
+            geofenceEvent.VehicleId,
+            geofenceEvent.GeofenceId,
+            AlertSourceTypes.GeofenceEvent,
+            geofenceEvent.OccurredAt.AddSeconds(-rule.SuppressionWindowSeconds),
+            geofenceEvent.OccurredAt,
+            cancellationToken);
+    }
+
+    private static bool MatchesEventMode(AlertRule rule, GeofenceEvent geofenceEvent)
+    {
+        return rule.GeofenceEventMode == AlertRuleGeofenceEventModes.EnteredOrExited
+            || (rule.GeofenceEventMode == AlertRuleGeofenceEventModes.Entered
+                && geofenceEvent.EventType == GeofenceEventTypes.Entered)
+            || (rule.GeofenceEventMode == AlertRuleGeofenceEventModes.Exited
+                && geofenceEvent.EventType == GeofenceEventTypes.Exited);
     }
 
     private static string CreateTitle(

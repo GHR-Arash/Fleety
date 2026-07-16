@@ -142,6 +142,18 @@ public sealed class AlertRuleServiceTests
                 .Where(rule => rule.OrganizationId == organizationId && !rule.IsArchived)
                 .ToArray());
 
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveGeofenceRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(AlertRules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.GeofenceEvent
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
         public Task SaveChangesAsync(CancellationToken cancellationToken)
         {
             SaveChangesCallCount++;

@@ -34,6 +34,9 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AcknowledgedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AlertRuleId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -101,6 +104,8 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "Status", "OccurredAt");
 
                     b.HasIndex("OrganizationId", "VehicleGroupId", "Status");
+
+                    b.HasIndex("OrganizationId", "AlertRuleId", "VehicleId", "GeofenceId", "SourceType", "Status", "OccurredAt");
 
                     b.ToTable("alerts", "fleety");
                 });

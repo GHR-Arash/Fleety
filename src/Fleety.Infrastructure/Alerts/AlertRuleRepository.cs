@@ -1,5 +1,6 @@
 using Fleety.Application.Alerts;
 using Fleety.Domain.Alerts;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
 using Fleety.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,22 @@ public sealed class AlertRuleRepository(FleetyDbContext dbContext) : IAlertRuleR
             .Where(alertRule =>
                 alertRule.OrganizationId == organizationId
                 && alertRule.Status != AlertRuleStatuses.Archived)
+            .OrderBy(alertRule => alertRule.Name)
+            .ToArrayAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<AlertRule>> ListActiveGeofenceRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.AlertRules
+            .Include(alertRule => alertRule.VehicleGroupAssignments)
+            .Where(alertRule =>
+                alertRule.OrganizationId == organizationId
+                && alertRule.RuleType == AlertRuleTypes.GeofenceEvent
+                && alertRule.Status == AlertRuleStatuses.Active
+                && alertRule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
             .OrderBy(alertRule => alertRule.Name)
             .ToArrayAsync(cancellationToken);
     }

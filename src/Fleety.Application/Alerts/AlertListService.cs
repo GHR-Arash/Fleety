@@ -79,7 +79,8 @@ public sealed class AlertListService(
             row.AcknowledgedAt,
             row.AcknowledgedByUserId,
             row.ResolvedAt,
-            row.ResolvedByUserId);
+            row.ResolvedByUserId,
+            row.AlertRuleId);
 
     private static StatusFilter NormalizeStatus(string? status)
     {
