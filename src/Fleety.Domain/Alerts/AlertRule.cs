@@ -11,6 +11,7 @@ public sealed class AlertRule
     public const int StatusMaxLength = 40;
     public const int GeofenceEventModeMaxLength = 40;
     public const int MaximumSuppressionWindowSeconds = 2_592_000;
+    public const double MaximumSpeedThresholdKph = 400;
 
     private readonly List<AlertRuleVehicleGroupAssignment> vehicleGroupAssignments = [];
 
@@ -26,7 +27,8 @@ public sealed class AlertRule
         string severity,
         string geofenceEventMode,
         int suppressionWindowSeconds,
-        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds)
+        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
+        double? speedThresholdKph = null)
     {
         if (id.Value == Guid.Empty)
         {
@@ -39,7 +41,7 @@ public sealed class AlertRule
         CreatedAt = DateTimeOffset.UtcNow;
         UpdatedAt = CreatedAt;
 
-        UpdateDetails(name, ruleType, severity, geofenceEventMode, suppressionWindowSeconds, vehicleGroupIds);
+        UpdateDetails(name, ruleType, severity, geofenceEventMode, suppressionWindowSeconds, vehicleGroupIds, speedThresholdKph);
 
         UpdatedAt = CreatedAt;
     }
@@ -55,6 +57,8 @@ public sealed class AlertRule
     public string Severity { get; private set; } = AlertSeverities.Medium;
 
     public string GeofenceEventMode { get; private set; } = AlertRuleGeofenceEventModes.EnteredOrExited;
+
+    public double? SpeedThresholdKph { get; private set; }
 
     public int SuppressionWindowSeconds { get; private set; }
 
@@ -77,7 +81,8 @@ public sealed class AlertRule
         string severity,
         string geofenceEventMode,
         int suppressionWindowSeconds,
-        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds)
+        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
+        double? speedThresholdKph = null)
     {
         if (IsArchived)
         {
@@ -94,15 +99,11 @@ public sealed class AlertRule
             throw new ArgumentException("Alert rule severity is not supported.", nameof(severity));
         }
 
-        if (!AlertRuleGeofenceEventModes.IsSupported(geofenceEventMode))
-        {
-            throw new ArgumentException("Geofence event mode is not supported.", nameof(geofenceEventMode));
-        }
-
         Name = TrimRequired(name, NameMaxLength, nameof(name));
         RuleType = ruleType;
         Severity = severity;
-        GeofenceEventMode = geofenceEventMode;
+        GeofenceEventMode = ValidateGeofenceEventMode(ruleType, geofenceEventMode);
+        SpeedThresholdKph = ValidateSpeedThreshold(ruleType, speedThresholdKph);
         SuppressionWindowSeconds = ValidateSuppressionWindow(suppressionWindowSeconds);
         ReplaceVehicleGroups(vehicleGroupIds);
         UpdatedAt = DateTimeOffset.UtcNow;
@@ -178,5 +179,37 @@ public sealed class AlertRule
         }
 
         return value;
+    }
+
+    private static string ValidateGeofenceEventMode(string ruleType, string geofenceEventMode)
+    {
+        if (ruleType == AlertRuleTypes.GeofenceEvent && !AlertRuleGeofenceEventModes.IsSupported(geofenceEventMode))
+        {
+            throw new ArgumentException("Geofence event mode is not supported.", nameof(geofenceEventMode));
+        }
+
+        return ruleType == AlertRuleTypes.GeofenceEvent
+            ? geofenceEventMode
+            : AlertRuleGeofenceEventModes.EnteredOrExited;
+    }
+
+    private static double? ValidateSpeedThreshold(string ruleType, double? speedThresholdKph)
+    {
+        if (ruleType != AlertRuleTypes.Overspeed)
+        {
+            return null;
+        }
+
+        if (speedThresholdKph is null
+            || !double.IsFinite(speedThresholdKph.Value)
+            || speedThresholdKph.Value <= 0
+            || speedThresholdKph.Value > MaximumSpeedThresholdKph)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(speedThresholdKph),
+                $"Speed threshold must be greater than 0 and at most {MaximumSpeedThresholdKph} kph.");
+        }
+
+        return speedThresholdKph.Value;
     }
 }

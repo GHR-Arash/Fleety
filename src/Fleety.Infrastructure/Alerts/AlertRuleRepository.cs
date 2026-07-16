@@ -57,6 +57,22 @@ public sealed class AlertRuleRepository(FleetyDbContext dbContext) : IAlertRuleR
             .ToArrayAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<AlertRule>> ListActiveOverspeedRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        CancellationToken cancellationToken)
+    {
+        return await dbContext.AlertRules
+            .Include(alertRule => alertRule.VehicleGroupAssignments)
+            .Where(alertRule =>
+                alertRule.OrganizationId == organizationId
+                && alertRule.RuleType == AlertRuleTypes.Overspeed
+                && alertRule.Status == AlertRuleStatuses.Active
+                && alertRule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+            .OrderBy(alertRule => alertRule.Name)
+            .ToArrayAsync(cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return dbContext.SaveChangesAsync(cancellationToken);

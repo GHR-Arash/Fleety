@@ -32,6 +32,26 @@ public sealed class AlertRuleRepositoryTests
     }
 
     [Fact]
+    public async Task Repository_PersistsOverspeedThreshold()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var rule = NewOverspeedRule(organizationId, [group.Id], speedThresholdKph: 95);
+        database.Context.AddRange(new Organization(organizationId, "Org", "UTC"), group);
+
+        await database.Repository.AddAsync(rule, CancellationToken.None);
+        await database.Repository.SaveChangesAsync(CancellationToken.None);
+        database.Context.ChangeTracker.Clear();
+
+        var loaded = await database.Repository.GetByIdAsync(organizationId, rule.Id, CancellationToken.None);
+
+        Assert.NotNull(loaded);
+        Assert.Equal(AlertRuleTypes.Overspeed, loaded.RuleType);
+        Assert.Equal(95, loaded.SpeedThresholdKph);
+    }
+
+    [Fact]
     public async Task ListNonArchivedByOrganizationAsync_ExcludesOtherOrganizationsAndArchivedRules()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -97,6 +117,35 @@ public sealed class AlertRuleRepositoryTests
         Assert.Equal(active.Id, Assert.Single(results).Id);
     }
 
+    [Fact]
+    public async Task ListActiveOverspeedRulesForVehicleGroupAsync_ReturnsOnlyActiveOverspeedRulesForGroup()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var targetGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var otherGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Maintenance");
+        var active = NewOverspeedRule(organizationId, [targetGroup.Id], "Active");
+        var inactive = NewOverspeedRule(organizationId, [targetGroup.Id], "Inactive");
+        inactive.ChangeStatus(AlertRuleStatuses.Inactive);
+        var wrongType = NewRule(organizationId, [targetGroup.Id], "Geofence");
+        var wrongGroup = NewOverspeedRule(organizationId, [otherGroup.Id], "Wrong group");
+        database.Context.AddRange(
+            new Organization(organizationId, "Org", "UTC"),
+            targetGroup,
+            otherGroup,
+            active,
+            inactive,
+            wrongType,
+            wrongGroup);
+        await database.Context.SaveChangesAsync();
+
+        var results = await database.Repository.ListActiveOverspeedRulesForVehicleGroupAsync(
+            organizationId,
+            targetGroup.Id,
+            CancellationToken.None);
+
+        Assert.Equal(active.Id, Assert.Single(results).Id);
+    }
 
     private static AlertRule NewRule(
         OrganizationId organizationId,
@@ -111,6 +160,22 @@ public sealed class AlertRuleRepositoryTests
             AlertRuleGeofenceEventModes.EnteredOrExited,
             300,
             vehicleGroupIds);
+
+    private static AlertRule NewOverspeedRule(
+        OrganizationId organizationId,
+        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
+        string name = "High speed",
+        double speedThresholdKph = 90) =>
+        new(
+            AlertRuleId.New(),
+            organizationId,
+            name,
+            AlertRuleTypes.Overspeed,
+            AlertSeverities.High,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            300,
+            vehicleGroupIds,
+            speedThresholdKph);
 
     private sealed class TestDatabase : IAsyncDisposable
     {

@@ -146,8 +146,11 @@
 - Slice 36 verification passes with `.artifacts\release-bin-slice36\`: Release build succeeds with 0 warnings and full Release suite passes 389/389 tests.
 - Slice 37 trip recalculation replay adds persisted-trip loading, bounded telemetry replay, route-point rebuilding, distance/timing mutation, and updated detail responses for `POST /api/trips/{tripId}/recalculate`.
 - Slice 37 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 394/394 tests.
-- Notifications, alert assignment/notes/escalation, active schedule evaluation, non-geofence rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, non-geofence alert rule evaluation, or distance-based geofence hysteresis buffers.
+- Slice 38 overspeed alert rules add `Overspeed` alert rule type, nullable persisted `SpeedThresholdKph`, active overspeed rule lookup by vehicle group, telemetry-side alert creation, and ingestion wiring after accepted telemetry is stored.
+- Overspeed alerts reuse existing alert severity, suppression, list, acknowledge, and resolve behavior. Alert rule management is still API-only.
+- Slice 38 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 408/408 tests. EF migration discovery lists `20260716201011_AddOverspeedAlertRules` as pending.
+- Notifications, alert assignment/notes/escalation, active schedule evaluation, idle/offline rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, idle/offline alert rule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

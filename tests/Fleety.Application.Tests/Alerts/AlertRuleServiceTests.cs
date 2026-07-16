@@ -24,9 +24,35 @@ public sealed class AlertRuleServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Depot crossings", result.Value.Name);
+        Assert.Null(result.Value.SpeedThresholdKph);
         Assert.Equal(group.Id.Value, Assert.Single(result.Value.VehicleGroupIds));
         Assert.Single(repository.AlertRules);
         Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CreatesOverspeedRule()
+    {
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var repository = new InMemoryAlertRuleRepository();
+        var service = new AlertRuleService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryVehicleGroupRepository([group]));
+
+        var result = await service.CreateAsync(new CreateAlertRuleRequest(
+            "High speed",
+            AlertRuleTypes.Overspeed,
+            AlertSeverities.High,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            90,
+            300,
+            [group.Id.Value]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(AlertRuleTypes.Overspeed, result.Value.RuleType);
+        Assert.Equal(90, result.Value.SpeedThresholdKph);
     }
 
     [Fact]
@@ -91,6 +117,7 @@ public sealed class AlertRuleServiceTests
             AlertRuleTypes.GeofenceEvent,
             AlertSeverities.Medium,
             AlertRuleGeofenceEventModes.EnteredOrExited,
+            null,
             300,
             vehicleGroupIds);
 
@@ -150,6 +177,18 @@ public sealed class AlertRuleServiceTests
                 .Where(rule =>
                     rule.OrganizationId == organizationId
                     && rule.RuleType == AlertRuleTypes.GeofenceEvent
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveOverspeedRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(AlertRules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.Overspeed
                     && rule.Status == AlertRuleStatuses.Active
                     && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                 .ToArray());

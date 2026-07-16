@@ -1001,6 +1001,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 .HasMaxLength(AlertRule.GeofenceEventModeMaxLength)
                 .IsRequired();
 
+            builder.Property(alertRule => alertRule.SpeedThresholdKph);
+
             builder.HasMany(alertRule => alertRule.VehicleGroupAssignments)
                 .WithOne()
                 .HasForeignKey(assignment => assignment.AlertRuleId)

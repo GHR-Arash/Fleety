@@ -60,6 +60,7 @@ builder.Services.AddScoped<ITripProcessor, TripProcessor>();
 builder.Services.AddSingleton(new GeofenceProcessingOptions());
 builder.Services.AddScoped<IGeofenceProcessor, GeofenceProcessor>();
 builder.Services.AddScoped<IGeofenceAlertCreator, GeofenceAlertCreator>();
+builder.Services.AddScoped<IOverspeedAlertCreator, OverspeedAlertCreator>();
 builder.Services.AddScoped<ILiveTrackingUpdatePublisher, SignalRLiveTrackingUpdatePublisher>();
 builder.Services.AddScoped<IGeofenceEventPublisher, SignalRGeofenceEventPublisher>();
 builder.Services.Configure<DevelopmentBootstrapOptions>(

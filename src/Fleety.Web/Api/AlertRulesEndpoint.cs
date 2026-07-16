@@ -49,6 +49,7 @@ public static class AlertRulesEndpoint
                     body.RuleType,
                     body.Severity,
                     body.GeofenceEventMode,
+                    body.SpeedThresholdKph,
                     body.SuppressionWindowSeconds,
                     body.VehicleGroupIds),
                 cancellationToken);
@@ -97,6 +98,7 @@ public static class AlertRulesEndpoint
         string RuleType,
         string Severity,
         string GeofenceEventMode,
+        double? SpeedThresholdKph,
         int SuppressionWindowSeconds,
         IReadOnlyCollection<Guid> VehicleGroupIds);
 

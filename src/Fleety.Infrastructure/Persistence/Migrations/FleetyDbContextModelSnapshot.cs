@@ -149,6 +149,9 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<double?>("SpeedThresholdKph")
+                        .HasColumnType("double precision");
+
                     b.Property<int>("SuppressionWindowSeconds")
                         .HasColumnType("integer");
 

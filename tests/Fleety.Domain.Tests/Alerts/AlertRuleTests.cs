@@ -16,6 +16,7 @@ public sealed class AlertRuleTests
         Assert.Equal("Depot crossings", rule.Name);
         Assert.Equal(AlertRuleTypes.GeofenceEvent, rule.RuleType);
         Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
+        Assert.Null(rule.SpeedThresholdKph);
         Assert.Equal(AlertRuleStatuses.Active, rule.Status);
         Assert.Equal(AlertSeverities.Medium, rule.Severity);
         Assert.Equal(300, rule.SuppressionWindowSeconds);
@@ -33,7 +34,31 @@ public sealed class AlertRuleTests
     [Fact]
     public void Constructor_RejectsUnsupportedRuleType()
     {
-        Assert.Throws<ArgumentException>(() => NewRule(ruleType: "Overspeed"));
+        Assert.Throws<ArgumentException>(() => NewRule(ruleType: "Bad"));
+    }
+
+    [Fact]
+    public void Constructor_CreatesActiveOverspeedRule()
+    {
+        var rule = NewRule(
+            ruleType: AlertRuleTypes.Overspeed,
+            speedThresholdKph: 90);
+
+        Assert.Equal(AlertRuleTypes.Overspeed, rule.RuleType);
+        Assert.Equal(90, rule.SpeedThresholdKph);
+        Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0d)]
+    [InlineData(-1d)]
+    [InlineData(AlertRule.MaximumSpeedThresholdKph + 1)]
+    public void Constructor_RejectsInvalidOverspeedThreshold(double? speedThresholdKph)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewRule(
+            ruleType: AlertRuleTypes.Overspeed,
+            speedThresholdKph: speedThresholdKph));
     }
 
     [Fact]
@@ -73,7 +98,8 @@ public sealed class AlertRuleTests
         string ruleType = AlertRuleTypes.GeofenceEvent,
         string severity = AlertSeverities.Medium,
         string geofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited,
-        int suppressionWindowSeconds = 300) =>
+        int suppressionWindowSeconds = 300,
+        double? speedThresholdKph = null) =>
         new(
             AlertRuleId.New(),
             OrganizationId.New(),
@@ -82,5 +108,6 @@ public sealed class AlertRuleTests
             severity,
             geofenceEventMode,
             suppressionWindowSeconds,
-            vehicleGroupIds ?? [VehicleGroupId.New()]);
+            vehicleGroupIds ?? [VehicleGroupId.New()],
+            speedThresholdKph);
 }

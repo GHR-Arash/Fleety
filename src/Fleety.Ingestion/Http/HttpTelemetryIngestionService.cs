@@ -21,6 +21,7 @@ public sealed class HttpTelemetryIngestionService(
     ILiveTrackingUpdatePublisher liveTrackingUpdates,
     IGeofenceEventPublisher geofenceEvents,
     IGeofenceAlertCreator geofenceAlerts,
+    IOverspeedAlertCreator overspeedAlerts,
     HttpTelemetryValidator validator)
 {
     public async Task<TelemetryIngestionResult> IngestAsync(
@@ -110,6 +111,7 @@ public sealed class HttpTelemetryIngestionService(
             assignment.VehicleId,
             cancellationToken);
         await trips.ApplyTelemetryAsync(telemetryRecord, driverAssignment?.DriverId, cancellationToken);
+        await overspeedAlerts.CreateAlertAsync(telemetryRecord, cancellationToken);
         var createdGeofenceEvents = await geofences.ApplyTelemetryAsync(telemetryRecord, cancellationToken);
         await geofenceAlerts.CreateAlertsAsync(createdGeofenceEvents, cancellationToken);
         await geofenceEvents.PublishGeofenceEventsAsync(createdGeofenceEvents, cancellationToken);

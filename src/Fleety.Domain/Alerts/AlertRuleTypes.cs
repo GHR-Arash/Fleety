@@ -3,7 +3,8 @@ namespace Fleety.Domain.Alerts;
 public static class AlertRuleTypes
 {
     public const string GeofenceEvent = "GeofenceEvent";
+    public const string Overspeed = "Overspeed";
 
     public static bool IsSupported(string ruleType) =>
-        ruleType is GeofenceEvent;
+        ruleType is GeofenceEvent or Overspeed;
 }

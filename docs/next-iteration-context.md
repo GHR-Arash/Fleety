@@ -181,6 +181,10 @@
 - `POST /api/trips/{tripId}/recalculate` now keeps the existing organization and vehicle-group authorization, writes `Trip.RecalculationRequested`, reloads telemetry for the stored trip time window, rebuilds route points/distance/timing on the existing trip, and returns the updated trip detail.
 - Recalculation does not split, merge, or create trips; it replays telemetry inside the current persisted trip window only.
 - Slice 37 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 394/394 tests.
+- Slice 38 overspeed alert rules are implemented.
+- Alert rules now support `Overspeed` with a required `SpeedThresholdKph`; accepted telemetry evaluates active overspeed rules assigned to the vehicle's group and creates a telemetry-sourced alert when speed exceeds the threshold.
+- Overspeed alerts reuse existing alert severity, suppression, list, acknowledge, and resolve behavior. Alert rule management remains API-only; there is no dedicated alert rule UI page yet.
+- Slice 38 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 408/408 tests. EF migration discovery lists `20260716201011_AddOverspeedAlertRules` as pending.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -191,7 +195,7 @@ Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
 2. Notifications, alert assignment, notes, escalation, and schedules.
-3. Non-geofence alert rule evaluation such as overspeed, idle, and offline rules.
+3. Remaining non-geofence alert rule evaluation such as idle and offline rules.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

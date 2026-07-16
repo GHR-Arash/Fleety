@@ -25,5 +25,13 @@ public interface IAlertRuleRepository
         VehicleGroupId vehicleGroupId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Lists active overspeed rules assigned to a vehicle group.
+    /// </summary>
+    Task<IReadOnlyCollection<AlertRule>> ListActiveOverspeedRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
