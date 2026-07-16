@@ -8,6 +8,7 @@
 - Excluded from MVP: route optimization, dispatch jobs, driver mobile app, fuel integrations, video telematics, predictive maintenance, driver scoring, proof of delivery, billing, advanced polygon editing tools such as snapping/undo/GeoJSON import, and AI recommendations.
 - Detailed implementation spec lives in `docs/fleety-mvp-spec.md`.
 - Concise user-facing usage documentation lives in `docs/user-manual.md` and should be updated whenever user-visible workflows, endpoints, or commands change.
+- Plain-language trips documentation lives in `docs/trips-guide.md`.
 - Delivery roadmap lives in `docs/roadmap.md`.
 
 ## Technical State
