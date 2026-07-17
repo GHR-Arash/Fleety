@@ -248,6 +248,18 @@ public sealed class OverspeedAlertCreatorTests
                     && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                 .ToArray());
 
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveIdleRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(rules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.Idle
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 

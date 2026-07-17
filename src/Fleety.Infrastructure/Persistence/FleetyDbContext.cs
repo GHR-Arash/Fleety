@@ -533,6 +533,9 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
             builder.Property(state => state.UpdatedAt)
                 .IsRequired();
 
+            builder.Property(state => state.StatusChangedAt)
+                .IsRequired();
+
             builder.HasIndex(state => new
             {
                 state.OrganizationId,
@@ -1002,6 +1005,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 .IsRequired();
 
             builder.Property(alertRule => alertRule.SpeedThresholdKph);
+
+            builder.Property(alertRule => alertRule.IdleThresholdSeconds);
 
             builder.HasMany(alertRule => alertRule.VehicleGroupAssignments)
                 .WithOne()

@@ -22,7 +22,26 @@ public sealed class LatestVehicleStateTests
         Assert.Equal(record.Longitude, state.Longitude);
         Assert.Equal(record.SpeedKph, state.SpeedKph);
         Assert.Equal(record.HeadingDegrees, state.HeadingDegrees);
+        Assert.Equal(record.DeviceTimestamp, state.StatusChangedAt);
         Assert.False(state.IsStale);
+    }
+
+    [Fact]
+    public void ApplyTelemetry_UpdatesStatusChangedAtOnlyWhenStatusChanges()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = VehicleId.New();
+        var first = NewTelemetryRecord(organizationId, vehicleId, new DateTimeOffset(2026, 7, 15, 8, 0, 0, TimeSpan.Zero));
+        var second = NewTelemetryRecord(organizationId, vehicleId, first.DeviceTimestamp.AddMinutes(1));
+        var third = NewTelemetryRecord(organizationId, vehicleId, first.DeviceTimestamp.AddMinutes(2));
+        var state = new LatestVehicleState(first, LatestVehicleStateStatuses.Idle, DateTimeOffset.UtcNow);
+
+        state.ApplyTelemetry(second, LatestVehicleStateStatuses.Idle, DateTimeOffset.UtcNow.AddMinutes(1));
+        var unchanged = state.StatusChangedAt;
+        state.ApplyTelemetry(third, LatestVehicleStateStatuses.Moving, DateTimeOffset.UtcNow.AddMinutes(2));
+
+        Assert.Equal(first.DeviceTimestamp, unchanged);
+        Assert.Equal(third.DeviceTimestamp, state.StatusChangedAt);
     }
 
     [Fact]
@@ -53,6 +72,7 @@ public sealed class LatestVehicleStateTests
         Assert.True(changed);
         Assert.True(state.IsStale);
         Assert.Equal(LatestVehicleStateStatuses.Offline, state.Status);
+        Assert.Equal(state.UpdatedAt, state.StatusChangedAt);
         Assert.Equal(35, state.Latitude);
         Assert.Equal(51, state.Longitude);
     }

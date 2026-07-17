@@ -35,6 +35,7 @@ public sealed class HttpTelemetryIngestionEndpointTests
         var geofenceEventPublisher = new CapturingGeofenceEventPublisher();
         var geofenceAlertCreator = new CapturingGeofenceAlertCreator();
         var overspeedAlertCreator = new CapturingOverspeedAlertCreator();
+        var idleAlertCreator = new CapturingIdleAlertCreator();
         var tripProcessor = new CapturingTripProcessor();
         var geofenceProcessor = new CapturingGeofenceProcessor();
         await using var app = CreateApp(
@@ -47,7 +48,8 @@ public sealed class HttpTelemetryIngestionEndpointTests
             geofenceProcessor: geofenceProcessor,
             geofenceEventPublisher: geofenceEventPublisher,
             geofenceAlertCreator: geofenceAlertCreator,
-            overspeedAlertCreator: overspeedAlertCreator);
+            overspeedAlertCreator: overspeedAlertCreator,
+            idleAlertCreator: idleAlertCreator);
         using var client = app.CreateClient();
         AddDeviceHeaders(client, "secret", "message-1");
 
@@ -74,6 +76,9 @@ public sealed class HttpTelemetryIngestionEndpointTests
         Assert.Empty(geofenceEventPublisher.PublishedEvents);
         Assert.Empty(geofenceAlertCreator.CreatedEvents);
         Assert.Same(record, Assert.Single(overspeedAlertCreator.CreatedTelemetry));
+        var idleCall = Assert.Single(idleAlertCreator.Calls);
+        Assert.Same(record, idleCall.TelemetryRecord);
+        Assert.Same(latestState, idleCall.LatestVehicleState);
     }
 
     [Fact]
@@ -375,7 +380,8 @@ public sealed class HttpTelemetryIngestionEndpointTests
         IGeofenceProcessor? geofenceProcessor = null,
         CapturingGeofenceEventPublisher? geofenceEventPublisher = null,
         CapturingGeofenceAlertCreator? geofenceAlertCreator = null,
-        CapturingOverspeedAlertCreator? overspeedAlertCreator = null)
+        CapturingOverspeedAlertCreator? overspeedAlertCreator = null,
+        CapturingIdleAlertCreator? idleAlertCreator = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -394,6 +400,7 @@ public sealed class HttpTelemetryIngestionEndpointTests
                     services.RemoveAll<IGeofenceEventPublisher>();
                     services.RemoveAll<IGeofenceAlertCreator>();
                     services.RemoveAll<IOverspeedAlertCreator>();
+                    services.RemoveAll<IIdleAlertCreator>();
                     services.AddSingleton<ITrackingDeviceRepository>(
                         new InMemoryTrackingDeviceRepository(devices));
                     services.AddSingleton<ITrackingDeviceSecretService>(new FakeSecretService());
@@ -419,6 +426,8 @@ public sealed class HttpTelemetryIngestionEndpointTests
                         geofenceAlertCreator ?? new CapturingGeofenceAlertCreator());
                     services.AddSingleton<IOverspeedAlertCreator>(
                         overspeedAlertCreator ?? new CapturingOverspeedAlertCreator());
+                    services.AddSingleton<IIdleAlertCreator>(
+                        idleAlertCreator ?? new CapturingIdleAlertCreator());
                 });
             });
     }
@@ -695,6 +704,24 @@ public sealed class HttpTelemetryIngestionEndpointTests
             return Task.CompletedTask;
         }
     }
+
+    private sealed class CapturingIdleAlertCreator : IIdleAlertCreator
+    {
+        public List<IdleAlertCall> Calls { get; } = [];
+
+        public Task CreateAlertAsync(
+            TelemetryRecord telemetryRecord,
+            LatestVehicleState latestVehicleState,
+            CancellationToken cancellationToken)
+        {
+            Calls.Add(new IdleAlertCall(telemetryRecord, latestVehicleState));
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed record IdleAlertCall(
+        TelemetryRecord TelemetryRecord,
+        LatestVehicleState LatestVehicleState);
 
     private sealed class InMemoryGeofenceProcessingRepository(
         IReadOnlyCollection<ActiveGeofenceForProcessing> activeGeofences)

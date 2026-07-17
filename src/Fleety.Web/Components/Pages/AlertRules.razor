@@ -55,6 +55,13 @@
                                    @onchange="() => SetRuleType(AlertRuleTypes.Overspeed)" />
                             <span>Overspeed</span>
                         </label>
+                        <label>
+                            <input type="radio"
+                                   name="alert-rule-type"
+                                   checked="@(form.RuleType == AlertRuleTypes.Idle)"
+                                   @onchange="() => SetRuleType(AlertRuleTypes.Idle)" />
+                            <span>Idle</span>
+                        </label>
                     </div>
                 </div>
 
@@ -83,11 +90,18 @@
                         </InputSelect>
                     </label>
                 }
-                else
+                else if (form.RuleType == AlertRuleTypes.Overspeed)
                 {
                     <label class="field">
                         <span>Speed threshold kph</span>
                         <InputNumber class="input" @bind-Value="form.SpeedThresholdKph" data-testid="alert-rules-speed-threshold-input" />
+                    </label>
+                }
+                else
+                {
+                    <label class="field">
+                        <span>Idle threshold seconds</span>
+                        <InputNumber class="input" @bind-Value="form.IdleThresholdSeconds" data-testid="alert-rules-idle-threshold-input" />
                     </label>
                 }
 
@@ -283,6 +297,7 @@
         form.Severity = rule.Severity;
         form.GeofenceEventMode = rule.GeofenceEventMode;
         form.SpeedThresholdKph = rule.SpeedThresholdKph;
+        form.IdleThresholdSeconds = rule.IdleThresholdSeconds;
         form.SuppressionWindowSeconds = rule.SuppressionWindowSeconds;
         form.VehicleGroupIds.Clear();
         foreach (var vehicleGroupId in rule.VehicleGroupIds)
@@ -301,6 +316,7 @@
         form.Severity = AlertSeverities.Medium;
         form.GeofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited;
         form.SpeedThresholdKph = null;
+        form.IdleThresholdSeconds = null;
         form.SuppressionWindowSeconds = 300;
         form.VehicleGroupIds.Clear();
         errorMessage = null;
@@ -316,6 +332,7 @@
         form.RuleType = ruleType;
         form.GeofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited;
         form.SpeedThresholdKph = ruleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null;
+        form.IdleThresholdSeconds = ruleType == AlertRuleTypes.Idle ? form.IdleThresholdSeconds : null;
         errorMessage = null;
     }
 
@@ -338,6 +355,7 @@
             form.Severity,
             form.GeofenceEventMode,
             form.RuleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null,
+            form.RuleType == AlertRuleTypes.Idle ? form.IdleThresholdSeconds : null,
             form.SuppressionWindowSeconds,
             form.VehicleGroupIds.ToArray());
 
@@ -349,14 +367,18 @@
             form.Severity,
             form.GeofenceEventMode,
             form.RuleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null,
+            form.RuleType == AlertRuleTypes.Idle ? form.IdleThresholdSeconds : null,
             form.SuppressionWindowSeconds,
             form.VehicleGroupIds.ToArray());
 
     private string RuleSummary(AlertRuleDto rule)
     {
-        var typeSummary = rule.RuleType == AlertRuleTypes.Overspeed
-            ? $"Overspeed above {rule.SpeedThresholdKph.GetValueOrDefault():0.#} kph"
-            : $"Geofence {FormatGeofenceMode(rule.GeofenceEventMode)}";
+        var typeSummary = rule.RuleType switch
+        {
+            AlertRuleTypes.Overspeed => $"Overspeed above {rule.SpeedThresholdKph.GetValueOrDefault():0.#} kph",
+            AlertRuleTypes.Idle => $"Idle for {FormatDuration(rule.IdleThresholdSeconds.GetValueOrDefault())}",
+            _ => $"Geofence {FormatGeofenceMode(rule.GeofenceEventMode)}"
+        };
 
         return $"{typeSummary} - {rule.Severity} - suppress {rule.SuppressionWindowSeconds}s";
     }
@@ -379,6 +401,21 @@
             _ => "entered or exited"
         };
 
+    private static string FormatDuration(int seconds)
+    {
+        if (seconds % 3600 == 0)
+        {
+            return $"{seconds / 3600}h";
+        }
+
+        if (seconds % 60 == 0)
+        {
+            return $"{seconds / 60}m";
+        }
+
+        return $"{seconds}s";
+    }
+
     private sealed class AlertRuleForm : IValidatableObject
     {
         [Required]
@@ -396,6 +433,9 @@
 
         [Range(0.01, AlertRule.MaximumSpeedThresholdKph)]
         public double? SpeedThresholdKph { get; set; }
+
+        [Range(1, AlertRule.MaximumIdleThresholdSeconds)]
+        public int? IdleThresholdSeconds { get; set; }
 
         public HashSet<Guid> VehicleGroupIds { get; } = [];
 
@@ -431,6 +471,13 @@
                 yield return new ValidationResult(
                     "Speed threshold kph is required for overspeed rules.",
                     [nameof(SpeedThresholdKph)]);
+            }
+
+            if (RuleType == AlertRuleTypes.Idle && IdleThresholdSeconds is null)
+            {
+                yield return new ValidationResult(
+                    "Idle threshold seconds is required for idle rules.",
+                    [nameof(IdleThresholdSeconds)]);
             }
         }
     }

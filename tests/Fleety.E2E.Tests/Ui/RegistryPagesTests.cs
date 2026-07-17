@@ -361,6 +361,16 @@ public sealed class RegistryPagesTests
             [primaryGroup.Id],
             95);
         overspeedRule.ChangeStatus(AlertRuleStatuses.Inactive);
+        var idleRule = new AlertRule(
+            AlertRuleId.New(),
+            organizationId,
+            "Long idle",
+            AlertRuleTypes.Idle,
+            AlertSeverities.Medium,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            300,
+            [secondaryGroup.Id],
+            idleThresholdSeconds: 900);
         await using var app = CreateAuthenticatedApp(
             new InMemoryVehicleGroupRepository([primaryGroup, secondaryGroup]),
             new InMemoryVehicleRepository(),
@@ -368,7 +378,7 @@ public sealed class RegistryPagesTests
             new InMemoryTrackingDeviceRepository(),
             new InMemoryDriverAssignmentRepository(),
             new InMemoryDeviceAssignmentRepository(),
-            alertRules: new InMemoryAlertRuleRepository([geofenceRule, overspeedRule]));
+            alertRules: new InMemoryAlertRuleRepository([geofenceRule, overspeedRule, idleRule]));
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value);
 
@@ -388,8 +398,10 @@ public sealed class RegistryPagesTests
         Assert.Contains("data-testid=\"alert-rules-row\"", html);
         Assert.Contains("Depot crossings", html);
         Assert.Contains("High speed", html);
+        Assert.Contains("Long idle", html);
         Assert.Contains("Geofence entered or exited - Medium - suppress 300s", html);
         Assert.Contains("Overspeed above 95 kph - High - suppress 600s", html);
+        Assert.Contains("Idle for 15m - Medium - suppress 300s", html);
         Assert.Contains("Groups: North Region, Depot Fleet", html);
         Assert.Contains("Active", html);
         Assert.Contains("Inactive", html);
@@ -1236,6 +1248,19 @@ public sealed class RegistryPagesTests
                     .Where(rule =>
                         rule.OrganizationId == organizationId
                         && rule.RuleType == AlertRuleTypes.Overspeed
+                        && rule.Status == AlertRuleStatuses.Active
+                        && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                    .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveIdleRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(
+                alertRules
+                    .Where(rule =>
+                        rule.OrganizationId == organizationId
+                        && rule.RuleType == AlertRuleTypes.Idle
                         && rule.Status == AlertRuleStatuses.Active
                         && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                     .ToArray());

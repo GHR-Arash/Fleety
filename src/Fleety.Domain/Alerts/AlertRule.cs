@@ -12,6 +12,7 @@ public sealed class AlertRule
     public const int GeofenceEventModeMaxLength = 40;
     public const int MaximumSuppressionWindowSeconds = 2_592_000;
     public const double MaximumSpeedThresholdKph = 400;
+    public const int MaximumIdleThresholdSeconds = 86_400;
 
     private readonly List<AlertRuleVehicleGroupAssignment> vehicleGroupAssignments = [];
 
@@ -28,7 +29,8 @@ public sealed class AlertRule
         string geofenceEventMode,
         int suppressionWindowSeconds,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
-        double? speedThresholdKph = null)
+        double? speedThresholdKph = null,
+        int? idleThresholdSeconds = null)
     {
         if (id.Value == Guid.Empty)
         {
@@ -41,7 +43,15 @@ public sealed class AlertRule
         CreatedAt = DateTimeOffset.UtcNow;
         UpdatedAt = CreatedAt;
 
-        UpdateDetails(name, ruleType, severity, geofenceEventMode, suppressionWindowSeconds, vehicleGroupIds, speedThresholdKph);
+        UpdateDetails(
+            name,
+            ruleType,
+            severity,
+            geofenceEventMode,
+            suppressionWindowSeconds,
+            vehicleGroupIds,
+            speedThresholdKph,
+            idleThresholdSeconds);
 
         UpdatedAt = CreatedAt;
     }
@@ -59,6 +69,8 @@ public sealed class AlertRule
     public string GeofenceEventMode { get; private set; } = AlertRuleGeofenceEventModes.EnteredOrExited;
 
     public double? SpeedThresholdKph { get; private set; }
+
+    public int? IdleThresholdSeconds { get; private set; }
 
     public int SuppressionWindowSeconds { get; private set; }
 
@@ -82,7 +94,8 @@ public sealed class AlertRule
         string geofenceEventMode,
         int suppressionWindowSeconds,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
-        double? speedThresholdKph = null)
+        double? speedThresholdKph = null,
+        int? idleThresholdSeconds = null)
     {
         if (IsArchived)
         {
@@ -104,6 +117,7 @@ public sealed class AlertRule
         Severity = severity;
         GeofenceEventMode = ValidateGeofenceEventMode(ruleType, geofenceEventMode);
         SpeedThresholdKph = ValidateSpeedThreshold(ruleType, speedThresholdKph);
+        IdleThresholdSeconds = ValidateIdleThreshold(ruleType, idleThresholdSeconds);
         SuppressionWindowSeconds = ValidateSuppressionWindow(suppressionWindowSeconds);
         ReplaceVehicleGroups(vehicleGroupIds);
         UpdatedAt = DateTimeOffset.UtcNow;
@@ -211,5 +225,22 @@ public sealed class AlertRule
         }
 
         return speedThresholdKph.Value;
+    }
+
+    private static int? ValidateIdleThreshold(string ruleType, int? idleThresholdSeconds)
+    {
+        if (ruleType != AlertRuleTypes.Idle)
+        {
+            return null;
+        }
+
+        if (idleThresholdSeconds is null or <= 0 or > MaximumIdleThresholdSeconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(idleThresholdSeconds),
+                $"Idle threshold must be greater than 0 and at most {MaximumIdleThresholdSeconds} seconds.");
+        }
+
+        return idleThresholdSeconds.Value;
     }
 }

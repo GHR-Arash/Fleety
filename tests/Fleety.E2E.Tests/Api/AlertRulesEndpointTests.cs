@@ -100,6 +100,7 @@ public sealed class AlertRulesEndpointTests
                 AlertSeverities.High,
                 AlertRuleGeofenceEventModes.EnteredOrExited,
                 95,
+                null,
                 300,
                 [group.Id.Value]));
         var created = await response.Content.ReadFromJsonAsync<AlertRuleDto>();
@@ -107,6 +108,35 @@ public sealed class AlertRulesEndpointTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(AlertRuleTypes.Overspeed, created!.RuleType);
         Assert.Equal(95, created.SpeedThresholdKph);
+    }
+
+    [Fact]
+    public async Task Create_CreatesIdleRule()
+    {
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryAlertRuleRepository(),
+            new InMemoryVehicleGroupRepository([group]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/alert-rules",
+            new CreateAlertRuleRequest(
+                "Long idle",
+                AlertRuleTypes.Idle,
+                AlertSeverities.Medium,
+                AlertRuleGeofenceEventModes.EnteredOrExited,
+                null,
+                900,
+                300,
+                [group.Id.Value]));
+        var created = await response.Content.ReadFromJsonAsync<AlertRuleDto>();
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(AlertRuleTypes.Idle, created!.RuleType);
+        Assert.Equal(900, created.IdleThresholdSeconds);
     }
 
     [Fact]
@@ -134,6 +164,7 @@ public sealed class AlertRulesEndpointTests
             AlertRuleTypes.GeofenceEvent,
             AlertSeverities.Medium,
             AlertRuleGeofenceEventModes.EnteredOrExited,
+            null,
             null,
             300,
             vehicleGroupIds);
@@ -212,6 +243,18 @@ public sealed class AlertRulesEndpointTests
                 .Where(rule =>
                     rule.OrganizationId == organizationId
                     && rule.RuleType == AlertRuleTypes.Overspeed
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveIdleRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(AlertRules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.Idle
                     && rule.Status == AlertRuleStatuses.Active
                     && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                 .ToArray());

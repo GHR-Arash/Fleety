@@ -188,6 +188,10 @@
 - Slice 39 alert rule management UI is implemented.
 - Protected `/alert-rules` lists non-archived alert rules, supports geofence event and overspeed create/edit forms, vehicle-group assignment, and active/inactive/archive status actions through `AlertRuleService`.
 - Slice 39 verification passes: focused UI `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 28/28, isolated alert action endpoint verification passes after replacing the real audit writer with `NullAuditWriter` in the test host, and full `dotnet test Fleety.slnx` passes 411/411 tests.
+- Slice 40 idle alert rules are implemented.
+- Latest vehicle state now tracks `StatusChangedAt`; accepted telemetry evaluates active idle rules after latest-state projection and creates `TelemetryIdle` alerts when a vehicle remains in derived `Idle` state beyond the configured threshold.
+- Alert rules now support nullable `IdleThresholdSeconds`, `/alert-rules` supports Idle mode, and `/alerts` can filter idle-sourced alerts.
+- Slice 40 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and `dotnet test Fleety.slnx --no-build` passes 426/426 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -198,7 +202,7 @@ Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
 2. Notifications, alert assignment, notes, escalation, and schedules.
-3. Remaining non-geofence alert rule evaluation such as idle and offline rules.
+3. Remaining non-geofence alert rule evaluation such as offline rules.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

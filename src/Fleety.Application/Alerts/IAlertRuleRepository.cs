@@ -33,5 +33,10 @@ public interface IAlertRuleRepository
         VehicleGroupId vehicleGroupId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyCollection<AlertRule>> ListActiveIdleRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

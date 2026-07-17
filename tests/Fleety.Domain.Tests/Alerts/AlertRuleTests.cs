@@ -49,6 +49,19 @@ public sealed class AlertRuleTests
         Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
     }
 
+    [Fact]
+    public void Constructor_CreatesActiveIdleRule()
+    {
+        var rule = NewRule(
+            ruleType: AlertRuleTypes.Idle,
+            idleThresholdSeconds: 900);
+
+        Assert.Equal(AlertRuleTypes.Idle, rule.RuleType);
+        Assert.Equal(900, rule.IdleThresholdSeconds);
+        Assert.Null(rule.SpeedThresholdKph);
+        Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0d)]
@@ -59,6 +72,18 @@ public sealed class AlertRuleTests
         Assert.Throws<ArgumentOutOfRangeException>(() => NewRule(
             ruleType: AlertRuleTypes.Overspeed,
             speedThresholdKph: speedThresholdKph));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(AlertRule.MaximumIdleThresholdSeconds + 1)]
+    public void Constructor_RejectsInvalidIdleThreshold(int? idleThresholdSeconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewRule(
+            ruleType: AlertRuleTypes.Idle,
+            idleThresholdSeconds: idleThresholdSeconds));
     }
 
     [Fact]
@@ -99,7 +124,8 @@ public sealed class AlertRuleTests
         string severity = AlertSeverities.Medium,
         string geofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited,
         int suppressionWindowSeconds = 300,
-        double? speedThresholdKph = null) =>
+        double? speedThresholdKph = null,
+        int? idleThresholdSeconds = null) =>
         new(
             AlertRuleId.New(),
             OrganizationId.New(),
@@ -109,5 +135,6 @@ public sealed class AlertRuleTests
             geofenceEventMode,
             suppressionWindowSeconds,
             vehicleGroupIds ?? [VehicleGroupId.New()],
-            speedThresholdKph);
+            speedThresholdKph,
+            idleThresholdSeconds);
 }

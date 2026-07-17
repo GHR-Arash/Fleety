@@ -36,6 +36,8 @@ public sealed class LatestVehicleState
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    public DateTimeOffset StatusChangedAt { get; private set; }
+
     public double Latitude { get; private set; }
 
     public double Longitude { get; private set; }
@@ -69,7 +71,13 @@ public sealed class LatestVehicleState
         }
 
         LastTelemetryRecordId = telemetryRecord.Id;
-        Status = TrimRequired(status, StatusMaxLength, nameof(status));
+        var normalizedStatus = TrimRequired(status, StatusMaxLength, nameof(status));
+        if (Status != normalizedStatus)
+        {
+            StatusChangedAt = telemetryRecord.DeviceTimestamp;
+        }
+
+        Status = normalizedStatus;
         DeviceTimestamp = telemetryRecord.DeviceTimestamp;
         ReceivedAt = telemetryRecord.ReceivedAt;
         UpdatedAt = RequireTimestamp(updatedAt, nameof(updatedAt));
@@ -92,6 +100,7 @@ public sealed class LatestVehicleState
 
         Status = LatestVehicleStateStatuses.Offline;
         UpdatedAt = RequireTimestamp(updatedAt, nameof(updatedAt));
+        StatusChangedAt = updatedAt;
         IsStale = true;
 
         return true;

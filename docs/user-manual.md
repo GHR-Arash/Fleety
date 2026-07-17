@@ -19,7 +19,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
-- Geofence and overspeed alert rule management UI/APIs, duplicate suppression, list, acknowledgement, and resolution workflow
+- Geofence, overspeed, and idle alert rule management UI/APIs, duplicate suppression, list, acknowledgement, and resolution workflow
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -289,9 +289,10 @@ Use `/alert-rules` in the browser to create and manage geofence event and oversp
 The page supports:
 
 - Create and edit rule name, severity, suppression window, and assigned vehicle groups
-- Choose Geofence or Overspeed rule type
+- Choose Geofence, Overspeed, or Idle rule type
 - Configure geofence event mode for geofence rules
 - Configure speed threshold kph for overspeed rules
+- Configure idle threshold seconds for idle rules
 - Activate, deactivate, and archive rules
 
 Alert rule endpoints:
@@ -302,11 +303,13 @@ Alert rule endpoints:
 - `PATCH /api/alert-rules/{alertRuleId}`
 - `PATCH /api/alert-rules/{alertRuleId}/status`
 
-Alert rules currently support geofence event rules and overspeed rules.
+Alert rules currently support geofence event rules, overspeed rules, and idle rules.
 
 Geofence event rules have a name, severity, geofence event mode, suppression window seconds, status, and assigned vehicle groups. Geofence event mode supports `Entered`, `Exited`, and `EnteredOrExited`.
 
 Overspeed rules have a name, severity, speed threshold in kph, suppression window seconds, status, and assigned vehicle groups. Accepted telemetry creates an overspeed alert when the telemetry speed is greater than the rule threshold for the vehicle's group.
+
+Idle rules have a name, severity, idle threshold seconds, suppression window seconds, status, and assigned vehicle groups. Accepted telemetry creates an idle alert when the projected latest vehicle state is `Idle` and the vehicle has remained idle for at least the configured threshold.
 
 Accepted telemetry creates geofence alerts only when a persisted geofence entered/exited event matches an active rule assigned to the vehicle's group. The created alert uses the matching rule severity and stores the source rule ID for traceability.
 
@@ -318,11 +321,11 @@ Alert endpoints:
 - `POST /api/alerts/{alertId}/acknowledge`
 - `POST /api/alerts/{alertId}/resolve`
 
-`GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. Current source types include `GeofenceEvent` and `TelemetryOverspeed`.
+`GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. Current source types include `GeofenceEvent`, `TelemetryOverspeed`, and `TelemetryIdle`.
 
 The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Notification delivery, assignment, notes, escalation, schedules, idle rules, and offline rules are not implemented yet.
+Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Idle alerts are created automatically from accepted telemetry when the latest vehicle state remains idle beyond an active matching idle rule threshold. Notification delivery, assignment, notes, escalation, schedules, and offline rules are not implemented yet.
 
 ## Trip History UI
 
@@ -392,4 +395,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Notifications, alert assignment/notes/escalation, idle/offline alert rule evaluation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
+- Notifications, alert assignment/notes/escalation, offline alert rule evaluation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance

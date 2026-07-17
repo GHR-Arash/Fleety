@@ -52,6 +52,26 @@ public sealed class AlertRuleRepositoryTests
     }
 
     [Fact]
+    public async Task Repository_PersistsIdleThreshold()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var rule = NewIdleRule(organizationId, [group.Id], idleThresholdSeconds: 900);
+        database.Context.AddRange(new Organization(organizationId, "Org", "UTC"), group);
+
+        await database.Repository.AddAsync(rule, CancellationToken.None);
+        await database.Repository.SaveChangesAsync(CancellationToken.None);
+        database.Context.ChangeTracker.Clear();
+
+        var loaded = await database.Repository.GetByIdAsync(organizationId, rule.Id, CancellationToken.None);
+
+        Assert.NotNull(loaded);
+        Assert.Equal(AlertRuleTypes.Idle, loaded.RuleType);
+        Assert.Equal(900, loaded.IdleThresholdSeconds);
+    }
+
+    [Fact]
     public async Task ListNonArchivedByOrganizationAsync_ExcludesOtherOrganizationsAndArchivedRules()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -147,6 +167,36 @@ public sealed class AlertRuleRepositoryTests
         Assert.Equal(active.Id, Assert.Single(results).Id);
     }
 
+    [Fact]
+    public async Task ListActiveIdleRulesForVehicleGroupAsync_ReturnsOnlyActiveIdleRulesForGroup()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var targetGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var otherGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Maintenance");
+        var active = NewIdleRule(organizationId, [targetGroup.Id], "Active");
+        var inactive = NewIdleRule(organizationId, [targetGroup.Id], "Inactive");
+        inactive.ChangeStatus(AlertRuleStatuses.Inactive);
+        var wrongType = NewOverspeedRule(organizationId, [targetGroup.Id], "Overspeed");
+        var wrongGroup = NewIdleRule(organizationId, [otherGroup.Id], "Wrong group");
+        database.Context.AddRange(
+            new Organization(organizationId, "Org", "UTC"),
+            targetGroup,
+            otherGroup,
+            active,
+            inactive,
+            wrongType,
+            wrongGroup);
+        await database.Context.SaveChangesAsync();
+
+        var results = await database.Repository.ListActiveIdleRulesForVehicleGroupAsync(
+            organizationId,
+            targetGroup.Id,
+            CancellationToken.None);
+
+        Assert.Equal(active.Id, Assert.Single(results).Id);
+    }
+
     private static AlertRule NewRule(
         OrganizationId organizationId,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
@@ -176,6 +226,22 @@ public sealed class AlertRuleRepositoryTests
             300,
             vehicleGroupIds,
             speedThresholdKph);
+
+    private static AlertRule NewIdleRule(
+        OrganizationId organizationId,
+        IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
+        string name = "Long idle",
+        int idleThresholdSeconds = 900) =>
+        new(
+            AlertRuleId.New(),
+            organizationId,
+            name,
+            AlertRuleTypes.Idle,
+            AlertSeverities.Medium,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            300,
+            vehicleGroupIds,
+            idleThresholdSeconds: idleThresholdSeconds);
 
     private sealed class TestDatabase : IAsyncDisposable
     {
