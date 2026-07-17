@@ -82,6 +82,9 @@
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.
 - Vehicle activity report repository coverage uses relational SQLite infrastructure tests to exercise projection, organization/group filtering, active driver joins, latest state joins, and period aggregate behavior.
 - Vehicle activity `DurationSeconds` is clipped to the requested period; `DistanceMeters` uses stored trip route points for in-window route segments when a period filter is supplied, and falls back to stored full-trip distance when route data inside the period is too sparse.
+- Dashboard summary is exposed at authenticated `GET /api/dashboard/summary` through `DashboardSummaryService` and `IDashboardSummaryRepository`.
+- `DashboardSummaryService` enforces current organization and vehicle-group authorization before querying fleet/trip/alert/status metrics.
+- `DashboardSummaryRepository` computes dashboard metrics directly from EF source tables for now; maintenance values are placeholders until maintenance slices add durable state.
 - Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
 - Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
 - Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.

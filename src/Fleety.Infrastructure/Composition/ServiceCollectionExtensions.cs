@@ -1,5 +1,6 @@
 using Fleety.Application.Auditing;
 using Fleety.Application.Alerts;
+using Fleety.Application.Dashboard;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
 using Fleety.Application.Identity;
@@ -9,6 +10,7 @@ using Fleety.Application.Telemetry;
 using Fleety.Application.Trips;
 using Fleety.Infrastructure.Auditing;
 using Fleety.Infrastructure.Alerts;
+using Fleety.Infrastructure.Dashboard;
 using Fleety.Infrastructure.Fleet;
 using Fleety.Infrastructure.Geofences;
 using Fleety.Infrastructure.Identity;
@@ -64,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITripRepository, TripRepository>();
         services.AddScoped<ITripHistoryRepository, TripHistoryRepository>();
         services.AddScoped<IVehicleActivityReportRepository, VehicleActivityReportRepository>();
+        services.AddScoped<IDashboardSummaryRepository, DashboardSummaryRepository>();
         services.AddScoped<IGeofenceRepository, GeofenceRepository>();
         services.AddScoped<IGeofenceProcessingRepository, GeofenceProcessingRepository>();
         services.AddScoped<IGeofenceEventHistoryRepository, GeofenceEventHistoryRepository>();

@@ -209,18 +209,20 @@
 - Organization administrators can manage users at `/users`, including create, edit display name, activate/deactivate, change roles, set selected vehicle-group access for non-admins, and reset temporary passwords.
 - Signed-in users can change their own password at `/account`; administrators can edit organization name/default timezone at `/organization`.
 - User-management APIs exist under `/api/users`, `/api/roles`, `/api/account/change-password`, and `/api/organization`; inactive users are signed out on authenticated requests.
+- Slice 47 dashboard summary foundation is implemented.
+- Authenticated `GET /api/dashboard/summary` returns organization-scoped and vehicle-group-authorized fleet/trip/alert/status metrics with drill-through links. Maintenance values are placeholders until later Phase 5 slices.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-Phase 2 should continue with account hardening or historical activity workflows:
+Phase 5 should continue with dashboard UI and maintenance workflows:
 
-1. Production account/session hardening: invite flow, forced session refresh, stronger password UX, optional OIDC.
-2. Dedicated report aggregate queries if preview-row summaries become insufficient.
-3. External notification channels, escalation policies, and schedules.
-4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
+1. Slice 48: protected `/dashboard` UI and drill-through.
+2. Slice 49: maintenance domain and plan APIs.
+3. Slice 50: maintenance records and completion.
+4. Slice 51: maintenance UI.
 
 ## Phase 1 Non-Goals
 

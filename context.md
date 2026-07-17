@@ -160,8 +160,9 @@
 - Slice 44 selected alert assignment adds an active organization-user assignee lookup, authenticated `/api/alerts/{alertId}/assign`, and an assignee picker on `/alerts`.
 - Slice 45 in-app alert notifications add durable `alert_notifications`, notification creation from new unsuppressed alerts, authenticated list/mark-read APIs, and a compact notification panel on `/alerts`.
 - Slice 46 user and organization administration adds organization-scoped user management, role changes, active/inactive status, selected vehicle-group access claims, admin password reset with temporary passwords, self-service `/account` password change, `/organization` settings, related APIs, and inactive-user sign-out enforcement.
+- Slice 47 dashboard summary foundation adds authenticated `GET /api/dashboard/summary`, current organization and vehicle-group authorization, fleet/trip/alert/distance/idle/utilization/active-driver metrics, fleet status counts, source drill-through links, and maintenance placeholders for later Phase 5 slices.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is either production account/session hardening, dedicated report aggregates, email/SMS/webhook notification delivery, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
+- Next Phase 5 execution target is Slice 48 dashboard UI and drill-through.
 
 ## Open Decisions
 

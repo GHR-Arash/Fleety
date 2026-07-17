@@ -15,6 +15,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Trip CSV export
 - Trip recalculation endpoint
 - Reports UI
+- Dashboard summary API
 - Vehicle activity CSV export
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
@@ -243,6 +244,20 @@ The page currently provides:
 - Vehicle activity CSV export
 
 The summary cards are calculated from the currently loaded preview rows and selected filters.
+
+## Dashboard API
+
+Dashboard summary endpoint:
+
+- `GET /api/dashboard/summary`
+
+Optional filters:
+
+- `vehicleGroupId`
+- `from`
+- `to`
+
+The response includes fleet metrics, status counts, trip summary, alert summary, maintenance placeholders, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
 
 ## Geofence Management UI
 
