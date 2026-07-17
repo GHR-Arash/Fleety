@@ -158,8 +158,9 @@
 - Slice 42 alert assignment and notes foundation adds nullable alert assignee fields, durable `alert_notes`, assign-to-me/unassign/add-note API actions, matching `/alerts` controls, and audit records for assignment and notes.
 - Slice 43 manual alert escalation foundation adds alert escalation fields, authenticated `/api/alerts/{alertId}/escalate`, `/alerts` escalation state/action, and audit records for manual escalation of unresolved alerts.
 - Slice 44 selected alert assignment adds an active organization-user assignee lookup, authenticated `/api/alerts/{alertId}/assign`, and an assignee picker on `/alerts`.
-- Notifications, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is dedicated report aggregates, notification delivery, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
+- Slice 45 in-app alert notifications add durable `alert_notifications`, notification creation from new unsuppressed alerts, authenticated list/mark-read APIs, and a compact notification panel on `/alerts`.
+- External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is dedicated report aggregates, email/SMS/webhook notification delivery, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

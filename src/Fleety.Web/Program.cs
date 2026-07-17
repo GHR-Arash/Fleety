@@ -50,6 +50,8 @@ builder.Services.AddScoped<GeofenceEventCsvExportService>();
 builder.Services.AddScoped<AlertListService>();
 builder.Services.AddScoped<AlertActionService>();
 builder.Services.AddScoped<AlertAssigneeService>();
+builder.Services.AddScoped<AlertNotificationService>();
+builder.Services.AddScoped<IAlertNotificationWriter, AlertNotificationWriter>();
 builder.Services.AddScoped<AlertRuleService>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();
@@ -128,6 +130,7 @@ app.MapGeofencesEndpoint();
 app.MapGeofenceEventsEndpoint();
 app.MapAlertRulesEndpoint();
 app.MapAlertsEndpoint();
+app.MapAlertNotificationsEndpoint();
 app.MapHttpTelemetryIngestionEndpoint();
 app.MapHub<LiveTrackingHub>("/hubs/live-tracking");
 if (app.Environment.IsDevelopment())

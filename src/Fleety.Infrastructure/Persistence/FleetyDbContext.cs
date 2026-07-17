@@ -56,6 +56,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
 
     public DbSet<AlertNote> AlertNotes => Set<AlertNote>();
 
+    public DbSet<AlertNotification> AlertNotifications => Set<AlertNotification>();
+
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
 
     public DbSet<AlertRuleVehicleGroupAssignment> AlertRuleVehicleGroupAssignments =>
@@ -1027,6 +1029,63 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
             {
                 note.AlertId,
                 note.CreatedAt
+            });
+        });
+
+        modelBuilder.Entity<AlertNotification>(builder =>
+        {
+            builder.ToTable("alert_notifications");
+
+            builder.HasKey(notification => notification.Id);
+
+            builder.Property(notification => notification.Id)
+                .HasConversion(
+                    notificationId => notificationId.Value,
+                    value => new AlertNotificationId(value));
+
+            builder.Property(notification => notification.OrganizationId)
+                .HasConversion(
+                    organizationId => organizationId.Value,
+                    value => new OrganizationId(value));
+
+            builder.Property(notification => notification.AlertId)
+                .HasConversion(
+                    alertId => alertId.Value,
+                    value => new AlertId(value));
+
+            builder.Property(notification => notification.RecipientUserId)
+                .HasConversion(
+                    userId => userId.HasValue ? userId.Value.Value : (Guid?)null,
+                    value => value.HasValue ? new UserId(value.Value) : null);
+
+            builder.Property(notification => notification.Title)
+                .HasMaxLength(AlertNotification.TitleMaxLength)
+                .IsRequired();
+
+            builder.Property(notification => notification.Body)
+                .HasMaxLength(AlertNotification.BodyMaxLength)
+                .IsRequired();
+
+            builder.Property(notification => notification.Status)
+                .HasMaxLength(AlertNotification.StatusMaxLength)
+                .IsRequired();
+
+            builder.Property(notification => notification.CreatedAt)
+                .IsRequired();
+
+            builder.HasIndex(notification => new
+            {
+                notification.OrganizationId,
+                notification.Status,
+                notification.CreatedAt
+            });
+
+            builder.HasIndex(notification => new
+            {
+                notification.OrganizationId,
+                notification.RecipientUserId,
+                notification.Status,
+                notification.CreatedAt
             });
         });
 

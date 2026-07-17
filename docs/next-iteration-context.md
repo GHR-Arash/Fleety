@@ -203,6 +203,8 @@
 - Authenticated `/api/alerts/{alertId}/escalate` records one manual escalation for unresolved alerts; `/alerts` shows escalation state and an Escalate action.
 - Slice 44 selected alert assignment is implemented.
 - Authenticated `/api/alerts/{alertId}/assign` assigns an alert to a selected active user in the current organization; `/alerts` includes an assignee picker and displays assignee names when available.
+- Slice 45 in-app alert notifications are implemented.
+- `AddAlertNotifications` migration adds `fleety.alert_notifications`; alert creators write unread in-app notification records for newly created unsuppressed alerts. Authenticated notification list and mark-read APIs exist, and `/alerts` shows a compact notification list.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -212,8 +214,8 @@
 Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
-2. Notifications, escalation policies, and schedules.
-3. Remaining alert workflow depth: notification delivery and active schedule evaluation.
+2. External notification channels, escalation policies, and schedules.
+3. Remaining alert workflow depth: email/SMS/webhook delivery and active schedule evaluation.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

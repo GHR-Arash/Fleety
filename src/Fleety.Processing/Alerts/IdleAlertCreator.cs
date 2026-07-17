@@ -9,7 +9,8 @@ namespace Fleety.Processing.Alerts;
 public sealed class IdleAlertCreator(
     IAlertRepository alerts,
     IAlertRuleRepository alertRules,
-    ILiveTrackingRepository liveTracking)
+    ILiveTrackingRepository liveTracking,
+    IAlertNotificationWriter? notifications = null)
     : IIdleAlertCreator
 {
     public async Task CreateAlertAsync(
@@ -60,8 +61,7 @@ public sealed class IdleAlertCreator(
                 continue;
             }
 
-            await alerts.AddAsync(
-                new Alert(
+            var alert = new Alert(
                     AlertId.New(),
                     telemetryRecord.OrganizationId,
                     telemetryRecord.VehicleId,
@@ -76,8 +76,13 @@ public sealed class IdleAlertCreator(
                     telemetryRecord.Latitude,
                     telemetryRecord.Longitude,
                     DateTimeOffset.UtcNow,
-                    rule.Id),
-                cancellationToken);
+                    rule.Id);
+            await alerts.AddAsync(alert, cancellationToken);
+            if (notifications is not null)
+            {
+                await notifications.NotifyAlertCreatedAsync(alert, cancellationToken);
+            }
+
             await alerts.SaveChangesAsync(cancellationToken);
             return;
         }

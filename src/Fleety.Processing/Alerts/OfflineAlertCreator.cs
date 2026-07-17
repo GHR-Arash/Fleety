@@ -9,7 +9,8 @@ namespace Fleety.Processing.Alerts;
 public sealed class OfflineAlertCreator(
     IAlertRepository alerts,
     IAlertRuleRepository alertRules,
-    ILiveTrackingRepository liveTracking)
+    ILiveTrackingRepository liveTracking,
+    IAlertNotificationWriter? notifications = null)
     : IOfflineAlertCreator
 {
     public async Task CreateAlertAsync(
@@ -54,8 +55,7 @@ public sealed class OfflineAlertCreator(
                 continue;
             }
 
-            await alerts.AddAsync(
-                new Alert(
+            var alert = new Alert(
                     AlertId.New(),
                     latestVehicleState.OrganizationId,
                     latestVehicleState.VehicleId,
@@ -70,8 +70,13 @@ public sealed class OfflineAlertCreator(
                     latestVehicleState.Latitude,
                     latestVehicleState.Longitude,
                     DateTimeOffset.UtcNow,
-                    rule.Id),
-                cancellationToken);
+                    rule.Id);
+            await alerts.AddAsync(alert, cancellationToken);
+            if (notifications is not null)
+            {
+                await notifications.NotifyAlertCreatedAsync(alert, cancellationToken);
+            }
+
             await alerts.SaveChangesAsync(cancellationToken);
             return;
         }

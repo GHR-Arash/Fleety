@@ -70,7 +70,9 @@
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
 - Alert selected-user assignment validates the assignee is an active `FleetyUser` in the current organization.
 - Protected `/alerts` UI lists and filters alerts and supports acknowledge, resolve, assign to me, assign to selected user, unassign, add note, and manual escalate actions.
-- Notification delivery, active schedule evaluation, multi-level escalation policy, and distance-based geofence hysteresis buffers are still deferred.
+- In-app alert notifications are persisted in `fleety.alert_notifications` when alert creators create a new unsuppressed alert.
+- Alert notification APIs are exposed at authenticated `GET /api/alert-notifications` and `POST /api/alert-notifications/{notificationId}/read`; `/alerts` shows a compact notification list.
+- External notification channels, active schedule evaluation, multi-level escalation policy, and distance-based geofence hysteresis buffers are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

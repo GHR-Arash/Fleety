@@ -8,6 +8,7 @@
 @inject AlertListService AlertListService
 @inject AlertActionService AlertActionService
 @inject AlertAssigneeService AlertAssigneeService
+@inject AlertNotificationService AlertNotificationService
 @inject VehicleGroupService VehicleGroupService
 @inject VehicleService VehicleService
 
@@ -25,6 +26,56 @@
     {
         <p class="form-error">@errorMessage</p>
     }
+
+    <section class="panel">
+        <div class="panel-title-row">
+            <h2>Notifications</h2>
+            <span class="count">@UnreadNotificationCount</span>
+        </div>
+
+        @if (notifications.Count == 0)
+        {
+            <p class="empty-text">No alert notifications.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" data-testid="alert-notifications-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Notification</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var notification in notifications)
+                        {
+                            <tr @key="notification.Id">
+                                <td>@notification.Status</td>
+                                <td>
+                                    <strong>@notification.Title</strong>
+                                    <span>@notification.Body</span>
+                                </td>
+                                <td>@notification.CreatedAt.ToLocalTime().ToString("g")</td>
+                                <td>
+                                    @if (notification.Status == AlertNotificationStatuses.Unread)
+                                    {
+                                        <button type="button"
+                                                class="secondary-button"
+                                                data-testid="alert-notification-read"
+                                                @onclick="() => MarkNotificationReadAsync(notification.Id)"
+                                                disabled="@isLoading">Mark read</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
 
     <section class="panel">
         <div class="panel-title-row">
@@ -210,6 +261,7 @@
 
 @code {
     private List<AlertDto> alerts = [];
+    private List<AlertNotificationDto> notifications = [];
     private List<AlertAssigneeDto> assignees = [];
     private List<VehicleGroupDto> vehicleGroups = [];
     private List<VehicleDto> vehicles = [];
@@ -224,6 +276,9 @@
     private bool isLoading = true;
     private string? errorMessage;
 
+    private int UnreadNotificationCount =>
+        notifications.Count(notification => notification.Status == AlertNotificationStatuses.Unread);
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -231,6 +286,7 @@
             assignees = (await AlertAssigneeService.ListAsync()).ToList();
             vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
             vehicles = (await VehicleService.ListActiveAsync()).ToList();
+            await LoadNotificationsAsync();
             await LoadAlertsAsync();
         }
         catch (Exception exception)
@@ -270,6 +326,11 @@
         }
     }
 
+    private async Task LoadNotificationsAsync()
+    {
+        notifications = (await AlertNotificationService.ListAsync(limit: 10)).ToList();
+    }
+
     private async Task ClearFiltersAsync()
     {
         status = null;
@@ -279,6 +340,18 @@
         fromDate = null;
         toDate = null;
         await LoadAlertsAsync();
+    }
+
+    private async Task MarkNotificationReadAsync(Guid notificationId)
+    {
+        var result = await AlertNotificationService.MarkReadAsync(notificationId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadNotificationsAsync();
     }
 
     private async Task AcknowledgeAsync(Guid alertId)

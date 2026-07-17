@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAlertReadRepository, AlertReadRepository>();
         services.AddScoped<IAlertRuleRepository, AlertRuleRepository>();
         services.AddScoped<IAlertAssigneeRepository, AlertAssigneeRepository>();
+        services.AddScoped<IAlertNotificationRepository, AlertNotificationRepository>();
 
         return services;
     }

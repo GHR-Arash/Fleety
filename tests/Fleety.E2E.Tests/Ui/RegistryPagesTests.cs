@@ -430,6 +430,14 @@ public sealed class RegistryPagesTests
         var dispatcherId = Guid.NewGuid();
         var vehicleGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Primary");
         var vehicle = new Vehicle(VehicleId.New(), organizationId, vehicleGroup.Id, "FLT-100");
+        var notification = new AlertNotification(
+            AlertNotificationId.New(),
+            organizationId,
+            AlertId.New(),
+            recipientUserId: null,
+            "Alert notification",
+            "High alert from TelemetryOverspeed",
+            DateTimeOffset.UtcNow);
         var alert = new Alert(
             AlertId.New(),
             organizationId,
@@ -455,7 +463,8 @@ public sealed class RegistryPagesTests
             new InMemoryDeviceAssignmentRepository(),
             alertRepository: new InMemoryAlertRepository([alert]),
             alertAssignees: new InMemoryAlertAssigneeRepository(
-                [new AlertAssigneeDto(dispatcherId, "Dispatcher Jane", "dispatcher@example.test")]));
+                [new AlertAssigneeDto(dispatcherId, "Dispatcher Jane", "dispatcher@example.test")]),
+            alertNotifications: new InMemoryAlertNotificationRepository([notification]));
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value);
 
@@ -466,6 +475,10 @@ public sealed class RegistryPagesTests
         Assert.Contains("Not escalated", html);
         Assert.Contains("Notes", html);
         Assert.Contains("Driver contacted", html);
+        Assert.Contains("Notifications", html);
+        Assert.Contains("data-testid=\"alert-notifications-table\"", html);
+        Assert.Contains("Alert notification", html);
+        Assert.Contains("data-testid=\"alert-notification-read\"", html);
         Assert.Contains("data-testid=\"alerts-assign\"", html);
         Assert.Contains("data-testid=\"alerts-assignee-select\"", html);
         Assert.Contains("data-testid=\"alerts-assign-user\"", html);
@@ -489,7 +502,8 @@ public sealed class RegistryPagesTests
         IGeofenceEventHistoryRepository? geofenceEventHistory = null,
         IAlertRuleRepository? alertRules = null,
         InMemoryAlertRepository? alertRepository = null,
-        IAlertAssigneeRepository? alertAssignees = null)
+        IAlertAssigneeRepository? alertAssignees = null,
+        IAlertNotificationRepository? alertNotifications = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -520,6 +534,7 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
                     services.RemoveAll<IAlertAssigneeRepository>();
+                    services.RemoveAll<IAlertNotificationRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IDriverRepository>(drivers);
@@ -537,6 +552,7 @@ public sealed class RegistryPagesTests
                     services.AddSingleton<IAlertRepository>(alerts);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alerts.Alerts));
                     services.AddSingleton(alertAssignees ?? new InMemoryAlertAssigneeRepository());
+                    services.AddSingleton(alertNotifications ?? new InMemoryAlertNotificationRepository());
                 });
             });
     }
@@ -1434,5 +1450,43 @@ public sealed class RegistryPagesTests
             UserId userId,
             CancellationToken cancellationToken) =>
             Task.FromResult(assignees.Any(assignee => assignee.UserId == userId.Value));
+    }
+
+    private sealed class InMemoryAlertNotificationRepository(
+        IEnumerable<AlertNotification>? notifications = null)
+        : IAlertNotificationRepository
+    {
+        private readonly List<AlertNotification> notifications = notifications?.ToList() ?? [];
+
+        public Task AddAsync(AlertNotification notification, CancellationToken cancellationToken)
+        {
+            notifications.Add(notification);
+            return Task.CompletedTask;
+        }
+
+        public Task<AlertNotification?> GetByIdAsync(
+            OrganizationId organizationId,
+            AlertNotificationId notificationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(notifications.SingleOrDefault(notification =>
+                notification.OrganizationId == organizationId
+                && notification.Id == notificationId));
+
+        public Task<IReadOnlyCollection<AlertNotification>> ListAsync(
+            OrganizationId organizationId,
+            UserId currentUserId,
+            bool unreadOnly,
+            int limit,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertNotification>>(
+                notifications
+                    .Where(notification => notification.OrganizationId == organizationId)
+                    .Where(notification => notification.RecipientUserId is null
+                        || notification.RecipientUserId == currentUserId)
+                    .Where(notification => !unreadOnly || notification.Status == AlertNotificationStatuses.Unread)
+                    .Take(limit)
+                    .ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

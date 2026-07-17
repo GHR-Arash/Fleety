@@ -11,7 +11,8 @@ public sealed class GeofenceAlertCreator(
     IAlertRepository alerts,
     IAlertRuleRepository alertRules,
     ILiveTrackingRepository liveTracking,
-    IGeofenceRepository geofences)
+    IGeofenceRepository geofences,
+    IAlertNotificationWriter? notifications = null)
     : IGeofenceAlertCreator
 {
     public async Task CreateAlertsAsync(
@@ -66,8 +67,7 @@ public sealed class GeofenceAlertCreator(
                     continue;
                 }
 
-                await alerts.AddAsync(
-                    new Alert(
+                var alert = new Alert(
                         AlertId.New(),
                         geofenceEvent.OrganizationId,
                         geofenceEvent.VehicleId,
@@ -82,8 +82,13 @@ public sealed class GeofenceAlertCreator(
                         geofenceEvent.Latitude,
                         geofenceEvent.Longitude,
                         DateTimeOffset.UtcNow,
-                        rule.Id),
-                    cancellationToken);
+                        rule.Id);
+                await alerts.AddAsync(alert, cancellationToken);
+                if (notifications is not null)
+                {
+                    await notifications.NotifyAlertCreatedAsync(alert, cancellationToken);
+                }
+
                 hasChanges = true;
             }
         }

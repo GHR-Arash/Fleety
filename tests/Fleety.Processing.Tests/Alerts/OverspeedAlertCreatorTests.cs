@@ -19,7 +19,8 @@ public sealed class OverspeedAlertCreatorTests
         var telemetry = NewTelemetry(organizationId, vehicleId, speedKph: 96);
         var rule = NewRule(organizationId, vehicleGroupId, thresholdKph: 90, AlertSeverities.High);
         var repository = new InMemoryAlertRepository();
-        var creator = NewCreator(repository, [rule], organizationId, vehicleGroupId, vehicleId);
+        var notifications = new CapturingAlertNotificationWriter();
+        var creator = NewCreator(repository, [rule], organizationId, vehicleGroupId, vehicleId, notifications);
 
         await creator.CreateAlertAsync(telemetry, CancellationToken.None);
 
@@ -31,6 +32,7 @@ public sealed class OverspeedAlertCreatorTests
         Assert.Equal(vehicleGroupId, alert.VehicleGroupId);
         Assert.Equal(AlertSeverities.High, alert.Severity);
         Assert.Equal("LIVE-1 exceeded 90 kph (96 kph)", alert.Title);
+        Assert.Equal(alert.Id, Assert.Single(notifications.Alerts).Id);
         Assert.Equal(1, repository.SaveChangesCallCount);
     }
 
@@ -92,13 +94,15 @@ public sealed class OverspeedAlertCreatorTests
         IReadOnlyCollection<AlertRule> rules,
         OrganizationId organizationId,
         VehicleGroupId vehicleGroupId,
-        VehicleId vehicleId) =>
+        VehicleId vehicleId,
+        IAlertNotificationWriter? notifications = null) =>
         new(
             repository,
             new InMemoryAlertRuleRepository(rules),
             new InMemoryLiveTrackingRepository([
                 NewVehicleReadModel(organizationId.Value, vehicleGroupId.Value, vehicleId.Value)
-            ]));
+            ]),
+            notifications);
 
     private static AlertRule NewRule(
         OrganizationId organizationId,
@@ -284,5 +288,16 @@ public sealed class OverspeedAlertCreatorTests
 
         public Task<IReadOnlyCollection<LiveVehicleTrailPointDto>> ListTrailAsync(LiveVehicleTrailQuery query, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyCollection<LiveVehicleTrailPointDto>>([]);
+    }
+
+    private sealed class CapturingAlertNotificationWriter : IAlertNotificationWriter
+    {
+        public List<Alert> Alerts { get; } = [];
+
+        public Task NotifyAlertCreatedAsync(Alert alert, CancellationToken cancellationToken)
+        {
+            Alerts.Add(alert);
+            return Task.CompletedTask;
+        }
     }
 }

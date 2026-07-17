@@ -127,6 +127,31 @@ public sealed class AlertsEndpointTests
     }
 
     [Fact]
+    public async Task Notifications_ListAndMarkRead()
+    {
+        var organizationId = OrganizationId.New();
+        var notification = new AlertNotification(
+            AlertNotificationId.New(),
+            organizationId,
+            AlertId.New(),
+            recipientUserId: null,
+            "Alert notification",
+            "High alert from TelemetryOverspeed",
+            DateTimeOffset.UtcNow);
+        await using var app = CreateAuthenticatedApp([], notifications: [notification]);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var listed = await client.GetFromJsonAsync<AlertNotificationDto[]>("/api/alert-notifications?unreadOnly=true");
+        var marked = await client.PostAsJsonAsync($"/api/alert-notifications/{notification.Id.Value}/read", new { });
+        var markedNotification = await marked.Content.ReadFromJsonAsync<AlertNotificationDto>();
+
+        Assert.Equal(notification.Id.Value, Assert.Single(listed!).Id);
+        Assert.Equal(HttpStatusCode.OK, marked.StatusCode);
+        Assert.Equal(AlertNotificationStatuses.Read, markedNotification!.Status);
+    }
+
+    [Fact]
     public async Task Resolve_ReturnsNotFoundForUnauthorizedVehicleGroup()
     {
         var organizationId = OrganizationId.New();
@@ -157,7 +182,8 @@ public sealed class AlertsEndpointTests
 
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
         IEnumerable<Alert> alerts,
-        IEnumerable<AlertAssigneeDto>? assignees = null)
+        IEnumerable<AlertAssigneeDto>? assignees = null,
+        IEnumerable<AlertNotification>? notifications = null)
     {
         var repository = new InMemoryAlertRepository(alerts);
         return new WebApplicationFactory<Program>()
@@ -176,10 +202,12 @@ public sealed class AlertsEndpointTests
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
                     services.RemoveAll<IAlertAssigneeRepository>();
+                    services.RemoveAll<IAlertNotificationRepository>();
                     services.RemoveAll<IAuditWriter>();
                     services.AddSingleton<IAlertRepository>(repository);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(repository.Alerts));
                     services.AddSingleton<IAlertAssigneeRepository>(new InMemoryAlertAssigneeRepository(assignees));
+                    services.AddSingleton<IAlertNotificationRepository>(new InMemoryAlertNotificationRepository(notifications));
                     services.AddSingleton<IAuditWriter>(NullAuditWriter.Instance);
                 });
             });
@@ -335,6 +363,44 @@ public sealed class AlertsEndpointTests
             UserId userId,
             CancellationToken cancellationToken) =>
             Task.FromResult(assignees.Any(assignee => assignee.UserId == userId.Value));
+    }
+
+    private sealed class InMemoryAlertNotificationRepository(
+        IEnumerable<AlertNotification>? notifications = null)
+        : IAlertNotificationRepository
+    {
+        private readonly List<AlertNotification> notifications = notifications?.ToList() ?? [];
+
+        public Task AddAsync(AlertNotification notification, CancellationToken cancellationToken)
+        {
+            notifications.Add(notification);
+            return Task.CompletedTask;
+        }
+
+        public Task<AlertNotification?> GetByIdAsync(
+            OrganizationId organizationId,
+            AlertNotificationId notificationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(notifications.SingleOrDefault(notification =>
+                notification.OrganizationId == organizationId
+                && notification.Id == notificationId));
+
+        public Task<IReadOnlyCollection<AlertNotification>> ListAsync(
+            OrganizationId organizationId,
+            UserId currentUserId,
+            bool unreadOnly,
+            int limit,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertNotification>>(
+                notifications
+                    .Where(notification => notification.OrganizationId == organizationId)
+                    .Where(notification => notification.RecipientUserId is null
+                        || notification.RecipientUserId == currentUserId)
+                    .Where(notification => !unreadOnly || notification.Status == AlertNotificationStatuses.Unread)
+                    .Take(limit)
+                    .ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class TestAuthHandler(

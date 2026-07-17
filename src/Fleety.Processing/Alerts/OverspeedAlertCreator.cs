@@ -9,7 +9,8 @@ namespace Fleety.Processing.Alerts;
 public sealed class OverspeedAlertCreator(
     IAlertRepository alerts,
     IAlertRuleRepository alertRules,
-    ILiveTrackingRepository liveTracking)
+    ILiveTrackingRepository liveTracking,
+    IAlertNotificationWriter? notifications = null)
     : IOverspeedAlertCreator
 {
     public async Task CreateAlertAsync(TelemetryRecord telemetryRecord, CancellationToken cancellationToken)
@@ -52,8 +53,7 @@ public sealed class OverspeedAlertCreator(
                 continue;
             }
 
-            await alerts.AddAsync(
-                new Alert(
+            var alert = new Alert(
                     AlertId.New(),
                     telemetryRecord.OrganizationId,
                     telemetryRecord.VehicleId,
@@ -68,8 +68,13 @@ public sealed class OverspeedAlertCreator(
                     telemetryRecord.Latitude,
                     telemetryRecord.Longitude,
                     DateTimeOffset.UtcNow,
-                    rule.Id),
-                cancellationToken);
+                    rule.Id);
+            await alerts.AddAsync(alert, cancellationToken);
+            if (notifications is not null)
+            {
+                await notifications.NotifyAlertCreatedAsync(alert, cancellationToken);
+            }
+
             await alerts.SaveChangesAsync(cancellationToken);
             return;
         }
