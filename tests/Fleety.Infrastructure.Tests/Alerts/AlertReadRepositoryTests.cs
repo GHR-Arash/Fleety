@@ -74,6 +74,7 @@ public sealed class AlertReadRepositoryTests
             "Assigned alert",
             Timestamp(11));
         alert.AssignTo(userId, Timestamp(12));
+        alert.Escalate(userId, Timestamp(12));
         alert.AddNote(AlertNoteId.New(), userId, "Driver contacted", Timestamp(13));
         database.Context.AddRange(
             new Organization(organizationId, "Org", "UTC"),
@@ -90,6 +91,8 @@ public sealed class AlertReadRepositoryTests
         var row = Assert.Single(results);
         Assert.Equal(userId.Value, row.AssignedToUserId);
         Assert.Equal(Timestamp(12), row.AssignedAt);
+        Assert.Equal(1, row.EscalationLevel);
+        Assert.Equal(userId.Value, row.EscalatedByUserId);
         var note = Assert.Single(row.Notes);
         Assert.Equal("Driver contacted", note.Body);
         Assert.Equal(userId.Value, note.AuthorUserId);

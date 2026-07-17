@@ -217,6 +217,51 @@ public sealed class AlertActionServiceTests
         Assert.Empty(alert.Notes);
     }
 
+    [Fact]
+    public async Task EscalateAsync_EscalatesAuthorizedAlertAndWritesAudit()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var currentOrganization = new TestOrganizationContext(organizationId);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            currentOrganization,
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit);
+
+        var result = await service.EscalateAsync(alert.Id.Value);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.EscalationLevel);
+        Assert.Equal(currentOrganization.UserId.Value, result.Value.EscalatedByUserId);
+        Assert.Equal(AuditActions.AlertEscalated, Assert.Single(audit.Records).Action);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task EscalateAsync_ReturnsConflictForResolvedAlert()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        alert.Resolve(UserId.New(), Timestamp(12));
+        var repository = new InMemoryAlertRepository([alert]);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit);
+
+        var result = await service.EscalateAsync(alert.Id.Value);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("conflict", result.Error?.Code);
+        Assert.Equal(0, audit.SaveChangesCallCount);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
     private static Alert NewAlert(OrganizationId organizationId, VehicleGroupId vehicleGroupId) =>
         new(
             AlertId.New(),
@@ -330,6 +375,9 @@ public sealed class AlertActionServiceTests
                 alert.ResolvedByUserId?.Value,
                 alert.AssignedToUserId?.Value,
                 alert.AssignedAt,
+                alert.EscalationLevel,
+                alert.EscalatedAt,
+                alert.EscalatedByUserId?.Value,
                 alert.Notes
                     .Select(note => new AlertNoteReadModel(
                         note.Id.Value,

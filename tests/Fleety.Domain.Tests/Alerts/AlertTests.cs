@@ -116,6 +116,30 @@ public sealed class AlertTests
             alert.AddNote(AlertNoteId.New(), UserId.New(), "   ", Timestamp(12)));
     }
 
+    [Fact]
+    public void Escalate_SetsLevelAndEscalationMetadata()
+    {
+        var alert = NewAlert();
+        var userId = UserId.New();
+        var escalatedAt = Timestamp(12);
+
+        alert.Escalate(userId, escalatedAt);
+
+        Assert.Equal(1, alert.EscalationLevel);
+        Assert.Equal(userId, alert.EscalatedByUserId);
+        Assert.Equal(escalatedAt, alert.EscalatedAt);
+        Assert.Equal(escalatedAt, alert.UpdatedAt);
+    }
+
+    [Fact]
+    public void Escalate_ThrowsForResolvedAlert()
+    {
+        var alert = NewAlert();
+        alert.Resolve(UserId.New(), Timestamp(12));
+
+        Assert.Throws<InvalidOperationException>(() => alert.Escalate(UserId.New(), Timestamp(13)));
+    }
+
     private static Alert NewAlert(AlertRuleId? alertRuleId = null) =>
         new(
             AlertId.New(),

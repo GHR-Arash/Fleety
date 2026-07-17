@@ -74,6 +74,15 @@ public static class AlertsEndpoint
             return ToHttpResult(result);
         });
 
+        group.MapPost("/{alertId:guid}/escalate", async (
+            Guid alertId,
+            AlertActionService alerts,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await alerts.EscalateAsync(alertId, cancellationToken);
+            return ToHttpResult(result);
+        });
+
         return endpoints;
     }
 

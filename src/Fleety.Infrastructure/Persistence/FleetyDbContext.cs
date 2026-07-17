@@ -942,6 +942,11 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                     userId => userId.HasValue ? userId.Value.Value : (Guid?)null,
                     value => value.HasValue ? new UserId(value.Value) : null);
 
+            builder.Property(alert => alert.EscalatedByUserId)
+                .HasConversion(
+                    userId => userId.HasValue ? userId.Value.Value : (Guid?)null,
+                    value => value.HasValue ? new UserId(value.Value) : null);
+
             builder.HasMany(alert => alert.Notes)
                 .WithOne()
                 .HasForeignKey(note => note.AlertId)
@@ -962,6 +967,13 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 alert.OrganizationId,
                 alert.Status,
                 alert.OccurredAt
+            });
+
+            builder.HasIndex(alert => new
+            {
+                alert.OrganizationId,
+                alert.EscalationLevel,
+                alert.Status
             });
 
             builder.HasIndex(alert => new

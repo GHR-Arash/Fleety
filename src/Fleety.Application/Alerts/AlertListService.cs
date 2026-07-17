@@ -82,6 +82,9 @@ public sealed class AlertListService(
             row.ResolvedByUserId,
             row.AssignedToUserId,
             row.AssignedAt,
+            row.EscalationLevel,
+            row.EscalatedAt,
+            row.EscalatedByUserId,
             row.Notes
                 .OrderByDescending(note => note.CreatedAt)
                 .Select(note => new AlertNoteDto(note.Id, note.AuthorUserId, note.Body, note.CreatedAt))

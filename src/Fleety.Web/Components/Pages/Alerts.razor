@@ -107,6 +107,7 @@
                             <th>Group</th>
                             <th>Geofence</th>
                             <th>Assigned</th>
+                            <th>Escalation</th>
                             <th>Notes</th>
                             <th>Occurred</th>
                             <th>Location</th>
@@ -124,6 +125,7 @@
                                 <td>@VehicleGroupName(alert.Vehicle.VehicleGroupId)</td>
                                 <td>@(alert.Geofence?.Name ?? "None")</td>
                                 <td>@AssignmentSummary(alert)</td>
+                                <td>@EscalationSummary(alert)</td>
                                 <td>@NotesSummary(alert)</td>
                                 <td>@alert.OccurredAt.ToLocalTime().ToString("g")</td>
                                 <td>@FormatCoordinates(alert.Latitude, alert.Longitude)</td>
@@ -160,6 +162,14 @@
                                                     data-testid="alerts-resolve"
                                                     @onclick="() => ResolveAsync(alert.AlertId)"
                                                     disabled="@isLoading">Resolve</button>
+                                        }
+                                        @if (alert.Status != AlertStatuses.Resolved && alert.EscalationLevel == 0)
+                                        {
+                                            <button type="button"
+                                                    class="secondary-button"
+                                                    data-testid="alerts-escalate"
+                                                    @onclick="() => EscalateAsync(alert.AlertId)"
+                                                    disabled="@isLoading">Escalate</button>
                                         }
                                         <input class="input"
                                                value="@NoteDraft(alert.AlertId)"
@@ -316,8 +326,23 @@
         await LoadAlertsAsync();
     }
 
+    private async Task EscalateAsync(Guid alertId)
+    {
+        var result = await AlertActionService.EscalateAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
     private string AssignmentSummary(AlertDto alert) =>
         alert.AssignedToUserId is null ? "Unassigned" : "Assigned";
+
+    private static string EscalationSummary(AlertDto alert) =>
+        alert.EscalationLevel == 0 ? "Not escalated" : $"Level {alert.EscalationLevel}";
 
     private static string NotesSummary(AlertDto alert)
     {

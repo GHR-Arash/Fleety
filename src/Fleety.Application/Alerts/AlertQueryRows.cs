@@ -38,6 +38,9 @@ public sealed record AlertReadModel(
     Guid? ResolvedByUserId,
     Guid? AssignedToUserId,
     DateTimeOffset? AssignedAt,
+    int EscalationLevel,
+    DateTimeOffset? EscalatedAt,
+    Guid? EscalatedByUserId,
     IReadOnlyCollection<AlertNoteReadModel> Notes);
 
 public sealed record AlertNoteReadModel(

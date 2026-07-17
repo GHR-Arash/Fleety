@@ -33,6 +33,11 @@ public sealed class AlertActionService(
         CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(alertId, AlertAction.Unassign, cancellationToken);
 
+    public Task<ApplicationResult<AlertDto>> EscalateAsync(
+        Guid alertId,
+        CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(alertId, AlertAction.Escalate, cancellationToken);
+
     public async Task<ApplicationResult<AlertDto>> AddNoteAsync(
         Guid alertId,
         string body,
@@ -75,6 +80,7 @@ public sealed class AlertActionService(
         var now = DateTimeOffset.UtcNow;
         var previousStatus = alert.Status;
         var previousAssignee = alert.AssignedToUserId;
+        var previousEscalationLevel = alert.EscalationLevel;
         if (action == AlertAction.Acknowledge)
         {
             try
@@ -94,12 +100,25 @@ public sealed class AlertActionService(
         {
             alert.AssignTo(currentOrganization.UserId, now);
         }
-        else
+        else if (action == AlertAction.Unassign)
         {
             alert.Unassign(now);
         }
+        else
+        {
+            try
+            {
+                alert.Escalate(currentOrganization.UserId, now);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return ApplicationResult<AlertDto>.Failure(ApplicationError.Conflict(exception.Message));
+            }
+        }
 
-        var changed = alert.Status != previousStatus || alert.AssignedToUserId != previousAssignee;
+        var changed = alert.Status != previousStatus
+            || alert.AssignedToUserId != previousAssignee
+            || alert.EscalationLevel != previousEscalationLevel;
         if (changed)
         {
             await RecordAuditAsync(
@@ -108,7 +127,8 @@ public sealed class AlertActionService(
                     AlertAction.Acknowledge => AuditActions.AlertAcknowledged,
                     AlertAction.Resolve => AuditActions.AlertResolved,
                     AlertAction.AssignToMe => AuditActions.AlertAssigned,
-                    _ => AuditActions.AlertUnassigned
+                    AlertAction.Unassign => AuditActions.AlertUnassigned,
+                    _ => AuditActions.AlertEscalated
                 },
                 alert,
                 cancellationToken);
@@ -174,6 +194,7 @@ public sealed class AlertActionService(
                 ["sourceType"] = alert.SourceType,
                 ["sourceEventId"] = alert.SourceEventId,
                 ["assignedToUserId"] = alert.AssignedToUserId?.Value,
+                ["escalationLevel"] = alert.EscalationLevel,
                 ["status"] = alert.Status
             },
             cancellationToken);
@@ -184,6 +205,7 @@ public sealed class AlertActionService(
         Acknowledge,
         Resolve,
         AssignToMe,
-        Unassign
+        Unassign,
+        Escalate
     }
 }

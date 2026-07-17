@@ -24,4 +24,5 @@ public static class AuditActions
     public const string AlertAssigned = "Alert.Assigned";
     public const string AlertUnassigned = "Alert.Unassigned";
     public const string AlertNoteAdded = "Alert.NoteAdded";
+    public const string AlertEscalated = "Alert.Escalated";
 }

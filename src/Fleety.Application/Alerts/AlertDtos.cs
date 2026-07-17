@@ -31,6 +31,9 @@ public sealed record AlertDto(
     Guid? ResolvedByUserId,
     Guid? AssignedToUserId,
     DateTimeOffset? AssignedAt,
+    int EscalationLevel,
+    DateTimeOffset? EscalatedAt,
+    Guid? EscalatedByUserId,
     IReadOnlyCollection<AlertNoteDto> Notes,
     Guid? AlertRuleId = null);
 

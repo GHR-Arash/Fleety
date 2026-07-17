@@ -198,6 +198,9 @@
 - Slice 42 alert assignment and notes foundation is implemented.
 - `AddAlertAssignmentAndNotes` migration adds nullable alert assignee fields and durable `fleety.alert_notes`.
 - Authenticated alert actions now support assign-to-me, unassign, and add-note endpoints; `/alerts` shows assignment and note context plus matching controls.
+- Slice 43 manual alert escalation foundation is implemented.
+- `AddAlertEscalation` migration adds `EscalationLevel`, `EscalatedAt`, and `EscalatedByUserId` to alerts.
+- Authenticated `/api/alerts/{alertId}/escalate` records one manual escalation for unresolved alerts; `/alerts` shows escalation state and an Escalate action.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -207,7 +210,7 @@
 Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
-2. Notifications, alert escalation, user-picker assignment, and schedules.
+2. Notifications, user-picker assignment, escalation policies, and schedules.
 3. Remaining alert workflow depth: notification delivery and active schedule evaluation.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 

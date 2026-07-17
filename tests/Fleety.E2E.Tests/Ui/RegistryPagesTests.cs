@@ -459,9 +459,12 @@ public sealed class RegistryPagesTests
         var html = await client.GetStringAsync("/alerts");
 
         Assert.Contains("Assigned", html);
+        Assert.Contains("Escalation", html);
+        Assert.Contains("Not escalated", html);
         Assert.Contains("Notes", html);
         Assert.Contains("Driver contacted", html);
         Assert.Contains("data-testid=\"alerts-assign\"", html);
+        Assert.Contains("data-testid=\"alerts-escalate\"", html);
         Assert.Contains("data-testid=\"alerts-note-input\"", html);
         Assert.Contains("data-testid=\"alerts-add-note\"", html);
     }
@@ -1394,6 +1397,9 @@ public sealed class RegistryPagesTests
                 alert.ResolvedByUserId?.Value,
                 alert.AssignedToUserId?.Value,
                 alert.AssignedAt,
+                alert.EscalationLevel,
+                alert.EscalatedAt,
+                alert.EscalatedByUserId?.Value,
                 alert.Notes
                     .Select(note => new AlertNoteReadModel(
                         note.Id.Value,

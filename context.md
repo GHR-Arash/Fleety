@@ -156,8 +156,9 @@
 - Slice 40 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and `dotnet test Fleety.slnx --no-build` passes 426/426 tests.
 - Slice 41 offline alert rules add `Offline` alert rule type, nullable persisted `OfflineThresholdSeconds`, active offline rule lookup by vehicle group, `TelemetryOffline` alert source filtering, `/alert-rules` Offline mode, and offline alert creation from latest-state offline evaluation using the last telemetry record as the idempotent source event.
 - Slice 42 alert assignment and notes foundation adds nullable alert assignee fields, durable `alert_notes`, assign-to-me/unassign/add-note API actions, matching `/alerts` controls, and audit records for assignment and notes.
-- Notifications, alert escalation, user-picker assignment, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is dedicated report aggregates, notification delivery, alert escalation/user-picker assignment, active schedule evaluation, or distance-based geofence hysteresis buffers.
+- Slice 43 manual alert escalation foundation adds alert escalation fields, authenticated `/api/alerts/{alertId}/escalate`, `/alerts` escalation state/action, and audit records for manual escalation of unresolved alerts.
+- Notifications, user-picker assignment, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is dedicated report aggregates, notification delivery, user-picker assignment, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

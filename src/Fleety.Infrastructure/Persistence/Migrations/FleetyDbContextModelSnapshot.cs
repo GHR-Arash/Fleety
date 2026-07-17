@@ -46,6 +46,15 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("EscalatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EscalatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EscalationLevel")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("GeofenceId")
                         .HasColumnType("uuid");
 
@@ -103,6 +112,8 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "EscalationLevel", "Status");
 
                     b.HasIndex("OrganizationId", "SourceType", "SourceEventId")
                         .IsUnique();

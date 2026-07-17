@@ -130,6 +130,12 @@ public sealed class Alert
 
     public DateTimeOffset? AssignedAt { get; private set; }
 
+    public int EscalationLevel { get; private set; }
+
+    public DateTimeOffset? EscalatedAt { get; private set; }
+
+    public UserId? EscalatedByUserId { get; private set; }
+
     public IReadOnlyCollection<AlertNote> Notes => notes.AsReadOnly();
 
     public void AssignTo(UserId userId, DateTimeOffset assignedAt)
@@ -172,6 +178,29 @@ public sealed class Alert
         notes.Add(note);
         UpdatedAt = createdAt;
         return note;
+    }
+
+    public void Escalate(UserId userId, DateTimeOffset escalatedAt)
+    {
+        if (Status == AlertStatuses.Resolved)
+        {
+            throw new InvalidOperationException("Resolved alerts cannot be escalated.");
+        }
+
+        if (escalatedAt == default)
+        {
+            throw new ArgumentException("Escalation timestamp is required.", nameof(escalatedAt));
+        }
+
+        if (EscalationLevel > 0)
+        {
+            return;
+        }
+
+        EscalationLevel = 1;
+        EscalatedAt = escalatedAt;
+        EscalatedByUserId = userId;
+        UpdatedAt = escalatedAt;
     }
 
     public void Acknowledge(UserId userId, DateTimeOffset acknowledgedAt)

@@ -55,7 +55,7 @@
 - `/live` loads active circle and polygon geofences through `GeofenceService`, filters overlays by the selected vehicle group when present, and passes geofence map state into `LiveMap`.
 - `LiveMap.razor.js` renders circular geofences as approximate radius-true GeoJSON polygons and stored polygon geofences from ordered vertices, with fill/outline layers, labels, and click popups. Geofence layers are below vehicle and trail layers.
 - Geofence alert workflow foundation is implemented in `Fleety.Domain.Alerts`, `Fleety.Application.Alerts`, and `Fleety.Infrastructure.Alerts`.
-- Alerts are persisted in `fleety.alerts` with organization, vehicle, vehicle group, source type/event ID, optional geofence and telemetry source IDs, status lifecycle fields, optional assignee, timestamp, and coordinates. Alert notes are persisted in `fleety.alert_notes`.
+- Alerts are persisted in `fleety.alerts` with organization, vehicle, vehicle group, source type/event ID, optional geofence and telemetry source IDs, status lifecycle fields, optional assignee, escalation state, timestamp, and coordinates. Alert notes are persisted in `fleety.alert_notes`.
 - Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events only when active geofence alert rules assigned to the vehicle's group match the event mode. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
 - Accepted telemetry also evaluates active overspeed alert rules assigned to the vehicle's group and creates an open telemetry-sourced alert when speed exceeds the configured kph threshold.
 - Accepted telemetry also evaluates active idle alert rules assigned to the vehicle's group after latest-state projection and creates an open telemetry-sourced alert when the projected state is `Idle` for at least the configured duration threshold.
@@ -66,10 +66,10 @@
 - Alert rule management UI exists at `/alert-rules`; it is a protected Blazor interactive server page that calls `AlertRuleService` and `VehicleGroupService` directly, supports geofence event, overspeed, idle, and offline create/edit forms, vehicle-group assignment, and active/inactive/archive status actions.
 - Geofence alert rule evaluation runs in `Fleety.Processing.Alerts.GeofenceAlertCreator`; matching active rules create rule-linked alerts using the rule severity.
 - Duplicate alert suppression checks active open/acknowledged alerts for the same organization, rule, vehicle, optional geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
-- Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, `/api/alerts/{alertId}/resolve`, `/api/alerts/{alertId}/assign-to-me`, `/api/alerts/{alertId}/unassign`, and `/api/alerts/{alertId}/notes`.
+- Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, `/api/alerts/{alertId}/resolve`, `/api/alerts/{alertId}/assign-to-me`, `/api/alerts/{alertId}/unassign`, `/api/alerts/{alertId}/notes`, and `/api/alerts/{alertId}/escalate`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
-- Protected `/alerts` UI lists and filters alerts and supports acknowledge, resolve, assign to me, unassign, and add note actions.
-- Notification delivery, alert escalation, active schedule evaluation, user-picker assignment, and distance-based geofence hysteresis buffers are still deferred.
+- Protected `/alerts` UI lists and filters alerts and supports acknowledge, resolve, assign to me, unassign, add note, and manual escalate actions.
+- Notification delivery, active schedule evaluation, user-picker assignment, multi-level escalation policy, and distance-based geofence hysteresis buffers are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

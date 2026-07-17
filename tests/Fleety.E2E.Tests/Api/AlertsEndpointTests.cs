@@ -102,6 +102,24 @@ public sealed class AlertsEndpointTests
     }
 
     [Fact]
+    public async Task Escalate_UpdatesAuthorizedAlert()
+    {
+        var organizationId = OrganizationId.New();
+        var userId = Guid.NewGuid();
+        var alert = NewAlert(organizationId, VehicleGroupId.New(), "ESCALATE");
+        await using var app = CreateAuthenticatedApp([alert]);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value, userId: userId);
+
+        var response = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/escalate", new { });
+        var escalated = await response.Content.ReadFromJsonAsync<AlertDto>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, escalated!.EscalationLevel);
+        Assert.Equal(userId, escalated.EscalatedByUserId);
+    }
+
+    [Fact]
     public async Task Resolve_ReturnsNotFoundForUnauthorizedVehicleGroup()
     {
         var organizationId = OrganizationId.New();
@@ -278,6 +296,9 @@ public sealed class AlertsEndpointTests
                 alert.ResolvedByUserId?.Value,
                 alert.AssignedToUserId?.Value,
                 alert.AssignedAt,
+                alert.EscalationLevel,
+                alert.EscalatedAt,
+                alert.EscalatedByUserId?.Value,
                 alert.Notes
                     .Select(note => new AlertNoteReadModel(
                         note.Id.Value,

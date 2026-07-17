@@ -154,6 +154,9 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
             alert.ResolvedByUserId?.Value,
             alert.AssignedToUserId?.Value,
             alert.AssignedAt,
+            alert.EscalationLevel,
+            alert.EscalatedAt,
+            alert.EscalatedByUserId?.Value,
             alert.Notes
                 .OrderByDescending(note => note.CreatedAt)
                 .Select(note => new AlertNoteReadModel(
