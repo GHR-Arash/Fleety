@@ -201,6 +201,8 @@
 - Slice 43 manual alert escalation foundation is implemented.
 - `AddAlertEscalation` migration adds `EscalationLevel`, `EscalatedAt`, and `EscalatedByUserId` to alerts.
 - Authenticated `/api/alerts/{alertId}/escalate` records one manual escalation for unresolved alerts; `/alerts` shows escalation state and an Escalate action.
+- Slice 44 selected alert assignment is implemented.
+- Authenticated `/api/alerts/{alertId}/assign` assigns an alert to a selected active user in the current organization; `/alerts` includes an assignee picker and displays assignee names when available.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -210,7 +212,7 @@
 Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
-2. Notifications, user-picker assignment, escalation policies, and schedules.
+2. Notifications, escalation policies, and schedules.
 3. Remaining alert workflow depth: notification delivery and active schedule evaluation.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 

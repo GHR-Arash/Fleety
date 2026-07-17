@@ -66,10 +66,11 @@
 - Alert rule management UI exists at `/alert-rules`; it is a protected Blazor interactive server page that calls `AlertRuleService` and `VehicleGroupService` directly, supports geofence event, overspeed, idle, and offline create/edit forms, vehicle-group assignment, and active/inactive/archive status actions.
 - Geofence alert rule evaluation runs in `Fleety.Processing.Alerts.GeofenceAlertCreator`; matching active rules create rule-linked alerts using the rule severity.
 - Duplicate alert suppression checks active open/acknowledged alerts for the same organization, rule, vehicle, optional geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
-- Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, `/api/alerts/{alertId}/resolve`, `/api/alerts/{alertId}/assign-to-me`, `/api/alerts/{alertId}/unassign`, `/api/alerts/{alertId}/notes`, and `/api/alerts/{alertId}/escalate`.
+- Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, `/api/alerts/{alertId}/resolve`, `/api/alerts/{alertId}/assign-to-me`, `/api/alerts/{alertId}/assign`, `/api/alerts/{alertId}/unassign`, `/api/alerts/{alertId}/notes`, and `/api/alerts/{alertId}/escalate`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
-- Protected `/alerts` UI lists and filters alerts and supports acknowledge, resolve, assign to me, unassign, add note, and manual escalate actions.
-- Notification delivery, active schedule evaluation, user-picker assignment, multi-level escalation policy, and distance-based geofence hysteresis buffers are still deferred.
+- Alert selected-user assignment validates the assignee is an active `FleetyUser` in the current organization.
+- Protected `/alerts` UI lists and filters alerts and supports acknowledge, resolve, assign to me, assign to selected user, unassign, add note, and manual escalate actions.
+- Notification delivery, active schedule evaluation, multi-level escalation policy, and distance-based geofence hysteresis buffers are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

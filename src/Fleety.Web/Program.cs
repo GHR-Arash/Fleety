@@ -49,6 +49,7 @@ builder.Services.AddScoped<GeofenceEventHistoryService>();
 builder.Services.AddScoped<GeofenceEventCsvExportService>();
 builder.Services.AddScoped<AlertListService>();
 builder.Services.AddScoped<AlertActionService>();
+builder.Services.AddScoped<AlertAssigneeService>();
 builder.Services.AddScoped<AlertRuleService>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();

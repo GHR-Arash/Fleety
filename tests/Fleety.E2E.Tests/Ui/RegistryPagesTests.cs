@@ -427,6 +427,7 @@ public sealed class RegistryPagesTests
     public async Task AlertsPage_RendersAssignmentAndNoteControls()
     {
         var organizationId = OrganizationId.New();
+        var dispatcherId = Guid.NewGuid();
         var vehicleGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Primary");
         var vehicle = new Vehicle(VehicleId.New(), organizationId, vehicleGroup.Id, "FLT-100");
         var alert = new Alert(
@@ -452,7 +453,9 @@ public sealed class RegistryPagesTests
             new InMemoryTrackingDeviceRepository(),
             new InMemoryDriverAssignmentRepository(),
             new InMemoryDeviceAssignmentRepository(),
-            alertRepository: new InMemoryAlertRepository([alert]));
+            alertRepository: new InMemoryAlertRepository([alert]),
+            alertAssignees: new InMemoryAlertAssigneeRepository(
+                [new AlertAssigneeDto(dispatcherId, "Dispatcher Jane", "dispatcher@example.test")]));
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value);
 
@@ -464,6 +467,9 @@ public sealed class RegistryPagesTests
         Assert.Contains("Notes", html);
         Assert.Contains("Driver contacted", html);
         Assert.Contains("data-testid=\"alerts-assign\"", html);
+        Assert.Contains("data-testid=\"alerts-assignee-select\"", html);
+        Assert.Contains("data-testid=\"alerts-assign-user\"", html);
+        Assert.Contains("Dispatcher Jane", html);
         Assert.Contains("data-testid=\"alerts-escalate\"", html);
         Assert.Contains("data-testid=\"alerts-note-input\"", html);
         Assert.Contains("data-testid=\"alerts-add-note\"", html);
@@ -482,7 +488,8 @@ public sealed class RegistryPagesTests
         IGeofenceRepository? geofenceRepository = null,
         IGeofenceEventHistoryRepository? geofenceEventHistory = null,
         IAlertRuleRepository? alertRules = null,
-        InMemoryAlertRepository? alertRepository = null)
+        InMemoryAlertRepository? alertRepository = null,
+        IAlertAssigneeRepository? alertAssignees = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -512,6 +519,7 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IAlertRuleRepository>();
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
+                    services.RemoveAll<IAlertAssigneeRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IDriverRepository>(drivers);
@@ -528,6 +536,7 @@ public sealed class RegistryPagesTests
                     var alerts = alertRepository ?? new InMemoryAlertRepository();
                     services.AddSingleton<IAlertRepository>(alerts);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alerts.Alerts));
+                    services.AddSingleton(alertAssignees ?? new InMemoryAlertAssigneeRepository());
                 });
             });
     }
@@ -1407,5 +1416,23 @@ public sealed class RegistryPagesTests
                         note.Body,
                         note.CreatedAt))
                     .ToArray());
+    }
+
+    private sealed class InMemoryAlertAssigneeRepository(
+        IEnumerable<AlertAssigneeDto>? assignees = null)
+        : IAlertAssigneeRepository
+    {
+        private readonly List<AlertAssigneeDto> assignees = assignees?.ToList() ?? [];
+
+        public Task<IReadOnlyCollection<AlertAssigneeDto>> ListActiveAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertAssigneeDto>>(assignees.ToArray());
+
+        public Task<bool> ExistsActiveAsync(
+            OrganizationId organizationId,
+            UserId userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(assignees.Any(assignee => assignee.UserId == userId.Value));
     }
 }

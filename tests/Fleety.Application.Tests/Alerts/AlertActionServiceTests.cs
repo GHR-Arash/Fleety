@@ -152,6 +152,53 @@ public sealed class AlertActionServiceTests
     }
 
     [Fact]
+    public async Task AssignAsync_AssignsSelectedActiveUserAndWritesAudit()
+    {
+        var organizationId = OrganizationId.New();
+        var assigneeId = UserId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit,
+            new InMemoryAlertAssigneeRepository([new AlertAssigneeDto(assigneeId.Value, "Dispatcher", "dispatcher@example.test")]));
+
+        var result = await service.AssignAsync(alert.Id.Value, assigneeId.Value);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(assigneeId.Value, result.Value.AssignedToUserId);
+        Assert.Equal(assigneeId, alert.AssignedToUserId);
+        Assert.Equal(AuditActions.AlertAssigned, Assert.Single(audit.Records).Action);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task AssignAsync_ReturnsNotFoundForUnknownAssignee()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit,
+            new InMemoryAlertAssigneeRepository());
+
+        var result = await service.AssignAsync(alert.Id.Value, Guid.NewGuid());
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("not_found", result.Error?.Code);
+        Assert.Null(alert.AssignedToUserId);
+        Assert.Empty(audit.Records);
+        Assert.Equal(0, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
     public async Task UnassignAsync_RemovesAssignmentAndWritesAudit()
     {
         var organizationId = OrganizationId.New();
@@ -385,6 +432,24 @@ public sealed class AlertActionServiceTests
                         note.Body,
                         note.CreatedAt))
                     .ToArray());
+    }
+
+    private sealed class InMemoryAlertAssigneeRepository(
+        IEnumerable<AlertAssigneeDto>? assignees = null)
+        : IAlertAssigneeRepository
+    {
+        private readonly List<AlertAssigneeDto> assignees = assignees?.ToList() ?? [];
+
+        public Task<IReadOnlyCollection<AlertAssigneeDto>> ListActiveAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertAssigneeDto>>(assignees.ToArray());
+
+        public Task<bool> ExistsActiveAsync(
+            OrganizationId organizationId,
+            UserId userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(assignees.Any(assignee => assignee.UserId == userId.Value));
     }
 
     private sealed class CapturingAuditWriter : IAuditWriter

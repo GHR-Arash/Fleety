@@ -55,6 +55,16 @@ public static class AlertsEndpoint
             return ToHttpResult(result);
         });
 
+        group.MapPost("/{alertId:guid}/assign", async (
+            Guid alertId,
+            AssignAlertBody body,
+            AlertActionService alerts,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await alerts.AssignAsync(alertId, body.UserId, cancellationToken);
+            return ToHttpResult(result);
+        });
+
         group.MapPost("/{alertId:guid}/unassign", async (
             Guid alertId,
             AlertActionService alerts,
@@ -103,4 +113,6 @@ public static class AlertsEndpoint
     }
 
     public sealed record AddAlertNoteBody(string Body);
+
+    public sealed record AssignAlertBody(Guid UserId);
 }

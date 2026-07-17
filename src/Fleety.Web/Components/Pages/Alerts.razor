@@ -7,6 +7,7 @@
 @using Fleety.Domain.Alerts
 @inject AlertListService AlertListService
 @inject AlertActionService AlertActionService
+@inject AlertAssigneeService AlertAssigneeService
 @inject VehicleGroupService VehicleGroupService
 @inject VehicleService VehicleService
 
@@ -147,6 +148,21 @@
                                                     @onclick="() => UnassignAsync(alert.AlertId)"
                                                     disabled="@isLoading">Unassign</button>
                                         }
+                                        <select value="@SelectedAssigneeText(alert)"
+                                                data-testid="alerts-assignee-select"
+                                                @onchange="args => SetSelectedAssignee(alert.AlertId, args.Value?.ToString())"
+                                                disabled="@isLoading">
+                                            <option value="">Choose user</option>
+                                            @foreach (var assignee in assignees)
+                                            {
+                                                <option value="@assignee.UserId">@AssigneeLabel(assignee)</option>
+                                            }
+                                        </select>
+                                        <button type="button"
+                                                class="secondary-button"
+                                                data-testid="alerts-assign-user"
+                                                @onclick="() => AssignAsync(alert.AlertId)"
+                                                disabled="@(isLoading || SelectedAssignee(alert.AlertId) is null)">Assign</button>
                                         @if (alert.Status == AlertStatuses.Open)
                                         {
                                             <button type="button"
@@ -194,6 +210,7 @@
 
 @code {
     private List<AlertDto> alerts = [];
+    private List<AlertAssigneeDto> assignees = [];
     private List<VehicleGroupDto> vehicleGroups = [];
     private List<VehicleDto> vehicles = [];
     private string? status = AlertStatuses.Open;
@@ -203,6 +220,7 @@
     private DateTime? fromDate;
     private DateTime? toDate;
     private readonly Dictionary<Guid, string> noteDrafts = [];
+    private readonly Dictionary<Guid, Guid?> selectedAssigneeIds = [];
     private bool isLoading = true;
     private string? errorMessage;
 
@@ -210,6 +228,7 @@
     {
         try
         {
+            assignees = (await AlertAssigneeService.ListAsync()).ToList();
             vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
             vehicles = (await VehicleService.ListActiveAsync()).ToList();
             await LoadAlertsAsync();
@@ -236,6 +255,10 @@
                 ToStartOfDay(fromDate),
                 ToEndOfDay(toDate),
                 100))).ToList();
+            foreach (var alert in alerts.Where(alert => alert.AssignedToUserId is not null))
+            {
+                selectedAssigneeIds.TryAdd(alert.AlertId, alert.AssignedToUserId);
+            }
         }
         catch (Exception exception)
         {
@@ -273,6 +296,25 @@
     private async Task AssignToMeAsync(Guid alertId)
     {
         var result = await AlertActionService.AssignToMeAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
+    private async Task AssignAsync(Guid alertId)
+    {
+        var assigneeId = SelectedAssignee(alertId);
+        if (assigneeId is null)
+        {
+            errorMessage = "Choose a user before assigning.";
+            return;
+        }
+
+        var result = await AlertActionService.AssignAsync(alertId, assigneeId.Value);
         if (!result.IsSuccess)
         {
             errorMessage = result.Error?.Message;
@@ -339,7 +381,11 @@
     }
 
     private string AssignmentSummary(AlertDto alert) =>
-        alert.AssignedToUserId is null ? "Unassigned" : "Assigned";
+        alert.AssignedToUserId is null
+            ? "Unassigned"
+            : assignees.FirstOrDefault(assignee => assignee.UserId == alert.AssignedToUserId) is { } assignee
+                ? AssigneeLabel(assignee)
+                : "Assigned";
 
     private static string EscalationSummary(AlertDto alert) =>
         alert.EscalationLevel == 0 ? "Not escalated" : $"Level {alert.EscalationLevel}";
@@ -364,6 +410,24 @@
     {
         noteDrafts[alertId] = value ?? string.Empty;
     }
+
+    private Guid? SelectedAssignee(Guid alertId) =>
+        selectedAssigneeIds.TryGetValue(alertId, out var assigneeId) ? assigneeId : null;
+
+    private string SelectedAssigneeText(AlertDto alert) =>
+        SelectedAssignee(alert.AlertId)?.ToString()
+        ?? alert.AssignedToUserId?.ToString()
+        ?? string.Empty;
+
+    private void SetSelectedAssignee(Guid alertId, string? value)
+    {
+        selectedAssigneeIds[alertId] = ParseGuid(value);
+    }
+
+    private static string AssigneeLabel(AlertAssigneeDto assignee) =>
+        !string.IsNullOrWhiteSpace(assignee.DisplayName)
+            ? assignee.DisplayName
+            : string.IsNullOrWhiteSpace(assignee.Email) ? "Unnamed user" : assignee.Email;
 
     private string VehicleGroupName(Guid vehicleGroupId)
     {

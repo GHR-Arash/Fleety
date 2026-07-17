@@ -81,13 +81,18 @@ public sealed class AlertsEndpointTests
     {
         var organizationId = OrganizationId.New();
         var userId = Guid.NewGuid();
+        var selectedUserId = Guid.NewGuid();
         var alert = NewAlert(organizationId, VehicleGroupId.New(), "ACTION");
-        await using var app = CreateAuthenticatedApp([alert]);
+        await using var app = CreateAuthenticatedApp(
+            [alert],
+            [new AlertAssigneeDto(selectedUserId, "Dispatcher", "dispatcher@example.test")]);
         using var client = app.CreateClient();
         AddAuthHeaders(client, organizationId.Value, userId: userId);
 
         var assigned = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/assign-to-me", new { });
         var assignedAlert = await assigned.Content.ReadFromJsonAsync<AlertDto>();
+        var assignedToUser = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/assign", new { UserId = selectedUserId });
+        var assignedToUserAlert = await assignedToUser.Content.ReadFromJsonAsync<AlertDto>();
         var noted = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/notes", new { Body = "Driver contacted" });
         var notedAlert = await noted.Content.ReadFromJsonAsync<AlertDto>();
         var unassigned = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/unassign", new { });
@@ -95,6 +100,8 @@ public sealed class AlertsEndpointTests
 
         Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
         Assert.Equal(userId, assignedAlert!.AssignedToUserId);
+        Assert.Equal(HttpStatusCode.OK, assignedToUser.StatusCode);
+        Assert.Equal(selectedUserId, assignedToUserAlert!.AssignedToUserId);
         Assert.Equal(HttpStatusCode.OK, noted.StatusCode);
         Assert.Equal("Driver contacted", Assert.Single(notedAlert!.Notes).Body);
         Assert.Equal(HttpStatusCode.OK, unassigned.StatusCode);
@@ -148,7 +155,9 @@ public sealed class AlertsEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    private static WebApplicationFactory<Program> CreateAuthenticatedApp(IEnumerable<Alert> alerts)
+    private static WebApplicationFactory<Program> CreateAuthenticatedApp(
+        IEnumerable<Alert> alerts,
+        IEnumerable<AlertAssigneeDto>? assignees = null)
     {
         var repository = new InMemoryAlertRepository(alerts);
         return new WebApplicationFactory<Program>()
@@ -166,9 +175,11 @@ public sealed class AlertsEndpointTests
 
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
+                    services.RemoveAll<IAlertAssigneeRepository>();
                     services.RemoveAll<IAuditWriter>();
                     services.AddSingleton<IAlertRepository>(repository);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(repository.Alerts));
+                    services.AddSingleton<IAlertAssigneeRepository>(new InMemoryAlertAssigneeRepository(assignees));
                     services.AddSingleton<IAuditWriter>(NullAuditWriter.Instance);
                 });
             });
@@ -306,6 +317,24 @@ public sealed class AlertsEndpointTests
                         note.Body,
                         note.CreatedAt))
                     .ToArray());
+    }
+
+    private sealed class InMemoryAlertAssigneeRepository(
+        IEnumerable<AlertAssigneeDto>? assignees = null)
+        : IAlertAssigneeRepository
+    {
+        private readonly List<AlertAssigneeDto> assignees = assignees?.ToList() ?? [];
+
+        public Task<IReadOnlyCollection<AlertAssigneeDto>> ListActiveAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertAssigneeDto>>(assignees.ToArray());
+
+        public Task<bool> ExistsActiveAsync(
+            OrganizationId organizationId,
+            UserId userId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(assignees.Any(assignee => assignee.UserId == userId.Value));
     }
 
     private sealed class TestAuthHandler(

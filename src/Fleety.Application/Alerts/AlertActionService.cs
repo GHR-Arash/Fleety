@@ -2,6 +2,7 @@ using Fleety.Application.Auditing;
 using Fleety.Application.Authorization;
 using Fleety.Application.Common;
 using Fleety.Domain.Alerts;
+using Fleety.Domain.Identity;
 
 namespace Fleety.Application.Alerts;
 
@@ -9,7 +10,8 @@ public sealed class AlertActionService(
     ICurrentOrganizationContext currentOrganization,
     IAlertRepository alerts,
     IAlertReadRepository alertReads,
-    IAuditWriter? auditWriter = null)
+    IAuditWriter? auditWriter = null,
+    IAlertAssigneeRepository? assignees = null)
 {
     private readonly IAuditWriter auditWriter = auditWriter ?? NullAuditWriter.Instance;
 
@@ -27,6 +29,43 @@ public sealed class AlertActionService(
         Guid alertId,
         CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(alertId, AlertAction.AssignToMe, cancellationToken);
+
+    /// <summary>Assigns an alert to an active user in the current organization.</summary>
+    public async Task<ApplicationResult<AlertDto>> AssignAsync(
+        Guid alertId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return ApplicationResult<AlertDto>.Failure(ApplicationError.Validation("Assignee user is required."));
+        }
+
+        var assigneeId = new UserId(userId);
+        if (assignees is not null
+            && !await assignees.ExistsActiveAsync(currentOrganization.OrganizationId, assigneeId, cancellationToken))
+        {
+            return ApplicationResult<AlertDto>.Failure(ApplicationError.NotFound("Assignee user was not found."));
+        }
+
+        var alertResult = await GetAuthorizedAlertAsync(alertId, cancellationToken);
+        if (!alertResult.IsSuccess)
+        {
+            return ApplicationResult<AlertDto>.Failure(alertResult.Error!);
+        }
+
+        var alert = alertResult.Value;
+        var previousAssignee = alert.AssignedToUserId;
+        alert.AssignTo(assigneeId, DateTimeOffset.UtcNow);
+        if (alert.AssignedToUserId != previousAssignee)
+        {
+            await RecordAuditAsync(AuditActions.AlertAssigned, alert, cancellationToken);
+            await alerts.SaveChangesAsync(cancellationToken);
+            await auditWriter.SaveChangesAsync(cancellationToken);
+        }
+
+        return await ReadUpdatedAsync(alertId, cancellationToken);
+    }
 
     public Task<ApplicationResult<AlertDto>> UnassignAsync(
         Guid alertId,

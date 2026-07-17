@@ -326,15 +326,16 @@ Alert endpoints:
 - `POST /api/alerts/{alertId}/acknowledge`
 - `POST /api/alerts/{alertId}/resolve`
 - `POST /api/alerts/{alertId}/assign-to-me`
+- `POST /api/alerts/{alertId}/assign`
 - `POST /api/alerts/{alertId}/unassign`
 - `POST /api/alerts/{alertId}/notes`
 - `POST /api/alerts/{alertId}/escalate`
 
 `GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. Current source types include `GeofenceEvent`, `TelemetryOverspeed`, `TelemetryIdle`, and `TelemetryOffline`.
 
-The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; assignment, escalation, notes, timestamp, and coordinates; and actions to assign, unassign, escalate, add notes, acknowledge, or resolve alerts.
+The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; assignment, escalation, notes, timestamp, and coordinates; and actions to assign to yourself, assign to a selected active user, unassign, escalate, add notes, acknowledge, or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Idle alerts are created automatically from accepted telemetry when the latest vehicle state remains idle beyond an active matching idle rule threshold. Offline alerts are created by latest-state offline evaluation when an active matching offline rule exists. Notification delivery, automatic escalation policies, schedules, and assigning alerts to another selected user are not implemented yet.
+Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Idle alerts are created automatically from accepted telemetry when the latest vehicle state remains idle beyond an active matching idle rule threshold. Offline alerts are created by latest-state offline evaluation when an active matching offline rule exists. Notification delivery, automatic escalation policies, and schedules are not implemented yet.
 
 ## Trip History UI
 
@@ -404,4 +405,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Notifications, automatic escalation policies, user-picker alert assignment, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
+- Notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
