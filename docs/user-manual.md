@@ -19,7 +19,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
-- Geofence, overspeed, idle, and offline alert rule management UI/APIs, duplicate suppression, list, acknowledgement, and resolution workflow
+- Geofence, overspeed, idle, and offline alert rule management UI/APIs, duplicate suppression, list, assignment, notes, acknowledgement, and resolution workflow
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -325,12 +325,15 @@ Alert endpoints:
 - `GET /api/alerts`
 - `POST /api/alerts/{alertId}/acknowledge`
 - `POST /api/alerts/{alertId}/resolve`
+- `POST /api/alerts/{alertId}/assign-to-me`
+- `POST /api/alerts/{alertId}/unassign`
+- `POST /api/alerts/{alertId}/notes`
 
 `GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. Current source types include `GeofenceEvent`, `TelemetryOverspeed`, `TelemetryIdle`, and `TelemetryOffline`.
 
-The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
+The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; assignment, notes, timestamp, and coordinates; and actions to assign, unassign, add notes, acknowledge, or resolve alerts.
 
-Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Idle alerts are created automatically from accepted telemetry when the latest vehicle state remains idle beyond an active matching idle rule threshold. Offline alerts are created by latest-state offline evaluation when an active matching offline rule exists. Notification delivery, assignment, notes, escalation, and schedules are not implemented yet.
+Geofence entered/exited alerts are created automatically from debounced persisted geofence events when active matching alert rules exist. Overspeed alerts are created automatically from accepted telemetry when an active matching overspeed rule exists. Idle alerts are created automatically from accepted telemetry when the latest vehicle state remains idle beyond an active matching idle rule threshold. Offline alerts are created by latest-state offline evaluation when an active matching offline rule exists. Notification delivery, escalation, schedules, and assigning alerts to another selected user are not implemented yet.
 
 ## Trip History UI
 
@@ -400,4 +403,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Notifications, alert assignment/notes/escalation, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
+- Notifications, alert escalation, user-picker alert assignment, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance

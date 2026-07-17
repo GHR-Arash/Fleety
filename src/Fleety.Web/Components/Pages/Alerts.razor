@@ -16,7 +16,7 @@
     <section class="page-header">
         <div>
             <h1>Alerts</h1>
-            <p>Review geofence alerts and move them through acknowledgement and resolution.</p>
+            <p>Review alerts, assign ownership, add notes, and move them through acknowledgement and resolution.</p>
         </div>
     </section>
 
@@ -106,6 +106,8 @@
                             <th>Vehicle</th>
                             <th>Group</th>
                             <th>Geofence</th>
+                            <th>Assigned</th>
+                            <th>Notes</th>
                             <th>Occurred</th>
                             <th>Location</th>
                             <th>Actions</th>
@@ -121,10 +123,28 @@
                                 <td>@alert.Vehicle.PlateNumber</td>
                                 <td>@VehicleGroupName(alert.Vehicle.VehicleGroupId)</td>
                                 <td>@(alert.Geofence?.Name ?? "None")</td>
+                                <td>@AssignmentSummary(alert)</td>
+                                <td>@NotesSummary(alert)</td>
                                 <td>@alert.OccurredAt.ToLocalTime().ToString("g")</td>
                                 <td>@FormatCoordinates(alert.Latitude, alert.Longitude)</td>
                                 <td>
                                     <div class="row-actions">
+                                        @if (alert.AssignedToUserId is null)
+                                        {
+                                            <button type="button"
+                                                    class="secondary-button"
+                                                    data-testid="alerts-assign"
+                                                    @onclick="() => AssignToMeAsync(alert.AlertId)"
+                                                    disabled="@isLoading">Assign to me</button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="secondary-button"
+                                                    data-testid="alerts-unassign"
+                                                    @onclick="() => UnassignAsync(alert.AlertId)"
+                                                    disabled="@isLoading">Unassign</button>
+                                        }
                                         @if (alert.Status == AlertStatuses.Open)
                                         {
                                             <button type="button"
@@ -141,6 +161,16 @@
                                                     @onclick="() => ResolveAsync(alert.AlertId)"
                                                     disabled="@isLoading">Resolve</button>
                                         }
+                                        <input class="input"
+                                               value="@NoteDraft(alert.AlertId)"
+                                               placeholder="Add note"
+                                               data-testid="alerts-note-input"
+                                               @oninput="args => SetNoteDraft(alert.AlertId, args.Value?.ToString())" />
+                                        <button type="button"
+                                                class="secondary-button"
+                                                data-testid="alerts-add-note"
+                                                @onclick="() => AddNoteAsync(alert.AlertId)"
+                                                disabled="@isLoading">Add note</button>
                                     </div>
                                 </td>
                             </tr>
@@ -162,6 +192,7 @@
     private string? sourceType;
     private DateTime? fromDate;
     private DateTime? toDate;
+    private readonly Dictionary<Guid, string> noteDrafts = [];
     private bool isLoading = true;
     private string? errorMessage;
 
@@ -229,6 +260,50 @@
         await LoadAlertsAsync();
     }
 
+    private async Task AssignToMeAsync(Guid alertId)
+    {
+        var result = await AlertActionService.AssignToMeAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
+    private async Task UnassignAsync(Guid alertId)
+    {
+        var result = await AlertActionService.UnassignAsync(alertId);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        await LoadAlertsAsync();
+    }
+
+    private async Task AddNoteAsync(Guid alertId)
+    {
+        var body = NoteDraft(alertId);
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            errorMessage = "Note text is required.";
+            return;
+        }
+
+        var result = await AlertActionService.AddNoteAsync(alertId, body);
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        noteDrafts.Remove(alertId);
+        await LoadAlertsAsync();
+    }
+
     private async Task ResolveAsync(Guid alertId)
     {
         var result = await AlertActionService.ResolveAsync(alertId);
@@ -239,6 +314,30 @@
         }
 
         await LoadAlertsAsync();
+    }
+
+    private string AssignmentSummary(AlertDto alert) =>
+        alert.AssignedToUserId is null ? "Unassigned" : "Assigned";
+
+    private static string NotesSummary(AlertDto alert)
+    {
+        if (alert.Notes.Count == 0)
+        {
+            return "No notes";
+        }
+
+        var latest = alert.Notes
+            .OrderByDescending(note => note.CreatedAt)
+            .First();
+        return $"{alert.Notes.Count} note(s): {latest.Body}";
+    }
+
+    private string NoteDraft(Guid alertId) =>
+        noteDrafts.GetValueOrDefault(alertId, string.Empty);
+
+    private void SetNoteDraft(Guid alertId, string? value)
+    {
+        noteDrafts[alertId] = value ?? string.Empty;
     }
 
     private string VehicleGroupName(Guid vehicleGroupId)

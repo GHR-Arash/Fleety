@@ -54,6 +54,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
 
     public DbSet<Alert> Alerts => Set<Alert>();
 
+    public DbSet<AlertNote> AlertNotes => Set<AlertNote>();
+
     public DbSet<AlertRule> AlertRules => Set<AlertRule>();
 
     public DbSet<AlertRuleVehicleGroupAssignment> AlertRuleVehicleGroupAssignments =>
@@ -935,6 +937,19 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                     userId => userId.HasValue ? userId.Value.Value : (Guid?)null,
                     value => value.HasValue ? new UserId(value.Value) : null);
 
+            builder.Property(alert => alert.AssignedToUserId)
+                .HasConversion(
+                    userId => userId.HasValue ? userId.Value.Value : (Guid?)null,
+                    value => value.HasValue ? new UserId(value.Value) : null);
+
+            builder.HasMany(alert => alert.Notes)
+                .WithOne()
+                .HasForeignKey(note => note.AlertId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Navigation(alert => alert.Notes)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+
             builder.HasIndex(alert => new
             {
                 alert.OrganizationId,
@@ -965,6 +980,41 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 alert.SourceType,
                 alert.Status,
                 alert.OccurredAt
+            });
+        });
+
+        modelBuilder.Entity<AlertNote>(builder =>
+        {
+            builder.ToTable("alert_notes");
+
+            builder.HasKey(note => note.Id);
+
+            builder.Property(note => note.Id)
+                .HasConversion(
+                    alertNoteId => alertNoteId.Value,
+                    value => new AlertNoteId(value));
+
+            builder.Property(note => note.AlertId)
+                .HasConversion(
+                    alertId => alertId.Value,
+                    value => new AlertId(value));
+
+            builder.Property(note => note.AuthorUserId)
+                .HasConversion(
+                    userId => userId.Value,
+                    value => new UserId(value));
+
+            builder.Property(note => note.Body)
+                .HasMaxLength(AlertNote.BodyMaxLength)
+                .IsRequired();
+
+            builder.Property(note => note.CreatedAt)
+                .IsRequired();
+
+            builder.HasIndex(note => new
+            {
+                note.AlertId,
+                note.CreatedAt
             });
         });
 

@@ -21,4 +21,7 @@ public static class AuditActions
     public const string TripRecalculationRequested = "Trip.RecalculationRequested";
     public const string AlertAcknowledged = "Alert.Acknowledged";
     public const string AlertResolved = "Alert.Resolved";
+    public const string AlertAssigned = "Alert.Assigned";
+    public const string AlertUnassigned = "Alert.Unassigned";
+    public const string AlertNoteAdded = "Alert.NoteAdded";
 }

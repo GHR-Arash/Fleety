@@ -35,4 +35,13 @@ public sealed record AlertReadModel(
     DateTimeOffset? AcknowledgedAt,
     Guid? AcknowledgedByUserId,
     DateTimeOffset? ResolvedAt,
-    Guid? ResolvedByUserId);
+    Guid? ResolvedByUserId,
+    Guid? AssignedToUserId,
+    DateTimeOffset? AssignedAt,
+    IReadOnlyCollection<AlertNoteReadModel> Notes);
+
+public sealed record AlertNoteReadModel(
+    Guid Id,
+    Guid AuthorUserId,
+    string Body,
+    DateTimeOffset CreatedAt);

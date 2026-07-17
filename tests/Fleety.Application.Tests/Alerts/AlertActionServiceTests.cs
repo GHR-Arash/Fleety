@@ -128,6 +128,95 @@ public sealed class AlertActionServiceTests
         Assert.Equal(0, repository.SaveChangesCallCount);
     }
 
+    [Fact]
+    public async Task AssignToMeAsync_AssignsAuthorizedAlertAndWritesAudit()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var audit = new CapturingAuditWriter();
+        var currentOrganization = new TestOrganizationContext(organizationId);
+        var service = new AlertActionService(
+            currentOrganization,
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit);
+
+        var result = await service.AssignToMeAsync(alert.Id.Value);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(currentOrganization.UserId.Value, result.Value.AssignedToUserId);
+        Assert.Equal(currentOrganization.UserId, alert.AssignedToUserId);
+        Assert.Equal(AuditActions.AlertAssigned, Assert.Single(audit.Records).Action);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task UnassignAsync_RemovesAssignmentAndWritesAudit()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        alert.AssignTo(UserId.New(), Timestamp(12));
+        var repository = new InMemoryAlertRepository([alert]);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit);
+
+        var result = await service.UnassignAsync(alert.Id.Value);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.AssignedToUserId);
+        Assert.Null(alert.AssignedToUserId);
+        Assert.Equal(AuditActions.AlertUnassigned, Assert.Single(audit.Records).Action);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task AddNoteAsync_AddsNoteAndWritesAudit()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var currentOrganization = new TestOrganizationContext(organizationId);
+        var audit = new CapturingAuditWriter();
+        var service = new AlertActionService(
+            currentOrganization,
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            audit);
+
+        var result = await service.AddNoteAsync(alert.Id.Value, " Driver contacted ");
+
+        Assert.True(result.IsSuccess);
+        var note = Assert.Single(result.Value.Notes);
+        Assert.Equal("Driver contacted", note.Body);
+        Assert.Equal(currentOrganization.UserId.Value, note.AuthorUserId);
+        Assert.Equal(AuditActions.AlertNoteAdded, Assert.Single(audit.Records).Action);
+        Assert.Equal(1, repository.SaveChangesCallCount);
+    }
+
+    [Fact]
+    public async Task AddNoteAsync_ReturnsValidationForBlankNote()
+    {
+        var organizationId = OrganizationId.New();
+        var alert = NewAlert(organizationId, VehicleGroupId.New());
+        var repository = new InMemoryAlertRepository([alert]);
+        var service = new AlertActionService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryAlertReadRepository(repository.Alerts),
+            new CapturingAuditWriter());
+
+        var result = await service.AddNoteAsync(alert.Id.Value, "   ");
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("validation_error", result.Error?.Code);
+        Assert.Empty(alert.Notes);
+    }
+
     private static Alert NewAlert(OrganizationId organizationId, VehicleGroupId vehicleGroupId) =>
         new(
             AlertId.New(),
@@ -238,7 +327,16 @@ public sealed class AlertActionServiceTests
                 alert.AcknowledgedAt,
                 alert.AcknowledgedByUserId?.Value,
                 alert.ResolvedAt,
-                alert.ResolvedByUserId?.Value);
+                alert.ResolvedByUserId?.Value,
+                alert.AssignedToUserId?.Value,
+                alert.AssignedAt,
+                alert.Notes
+                    .Select(note => new AlertNoteReadModel(
+                        note.Id.Value,
+                        note.AuthorUserId.Value,
+                        note.Body,
+                        note.CreatedAt))
+                    .ToArray());
     }
 
     private sealed class CapturingAuditWriter : IAuditWriter

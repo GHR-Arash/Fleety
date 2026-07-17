@@ -77,6 +77,31 @@ public sealed class AlertsEndpointTests
     }
 
     [Fact]
+    public async Task AssignUnassignAndAddNote_UpdateAuthorizedAlert()
+    {
+        var organizationId = OrganizationId.New();
+        var userId = Guid.NewGuid();
+        var alert = NewAlert(organizationId, VehicleGroupId.New(), "ACTION");
+        await using var app = CreateAuthenticatedApp([alert]);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value, userId: userId);
+
+        var assigned = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/assign-to-me", new { });
+        var assignedAlert = await assigned.Content.ReadFromJsonAsync<AlertDto>();
+        var noted = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/notes", new { Body = "Driver contacted" });
+        var notedAlert = await noted.Content.ReadFromJsonAsync<AlertDto>();
+        var unassigned = await client.PostAsJsonAsync($"/api/alerts/{alert.Id.Value}/unassign", new { });
+        var unassignedAlert = await unassigned.Content.ReadFromJsonAsync<AlertDto>();
+
+        Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
+        Assert.Equal(userId, assignedAlert!.AssignedToUserId);
+        Assert.Equal(HttpStatusCode.OK, noted.StatusCode);
+        Assert.Equal("Driver contacted", Assert.Single(notedAlert!.Notes).Body);
+        Assert.Equal(HttpStatusCode.OK, unassigned.StatusCode);
+        Assert.Null(unassignedAlert!.AssignedToUserId);
+    }
+
+    [Fact]
     public async Task Resolve_ReturnsNotFoundForUnauthorizedVehicleGroup()
     {
         var organizationId = OrganizationId.New();
@@ -131,10 +156,14 @@ public sealed class AlertsEndpointTests
             });
     }
 
-    private static void AddAuthHeaders(HttpClient client, Guid organizationId, IReadOnlyCollection<Guid>? groupIds = null)
+    private static void AddAuthHeaders(
+        HttpClient client,
+        Guid organizationId,
+        IReadOnlyCollection<Guid>? groupIds = null,
+        Guid? userId = null)
     {
         client.DefaultRequestHeaders.Add("X-Test-OrganizationId", organizationId.ToString());
-        client.DefaultRequestHeaders.Add("X-Test-UserId", Guid.NewGuid().ToString());
+        client.DefaultRequestHeaders.Add("X-Test-UserId", (userId ?? Guid.NewGuid()).ToString());
 
         foreach (var groupId in groupIds ?? [])
         {
@@ -246,7 +275,16 @@ public sealed class AlertsEndpointTests
                 alert.AcknowledgedAt,
                 alert.AcknowledgedByUserId?.Value,
                 alert.ResolvedAt,
-                alert.ResolvedByUserId?.Value);
+                alert.ResolvedByUserId?.Value,
+                alert.AssignedToUserId?.Value,
+                alert.AssignedAt,
+                alert.Notes
+                    .Select(note => new AlertNoteReadModel(
+                        note.Id.Value,
+                        note.AuthorUserId.Value,
+                        note.Body,
+                        note.CreatedAt))
+                    .ToArray());
     }
 
     private sealed class TestAuthHandler(

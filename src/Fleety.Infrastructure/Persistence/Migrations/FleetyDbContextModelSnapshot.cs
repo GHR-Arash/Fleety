@@ -37,6 +37,12 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("AlertRuleId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -108,6 +114,32 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizationId", "AlertRuleId", "VehicleId", "GeofenceId", "SourceType", "Status", "OccurredAt");
 
                     b.ToTable("alerts", "fleety");
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlertId", "CreatedAt");
+
+                    b.ToTable("alert_notes", "fleety");
                 });
 
             modelBuilder.Entity("Fleety.Domain.Alerts.AlertRule", b =>
@@ -1139,6 +1171,15 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", "fleety");
                 });
 
+            modelBuilder.Entity("Fleety.Domain.Alerts.AlertNote", b =>
+                {
+                    b.HasOne("Fleety.Domain.Alerts.Alert", null)
+                        .WithMany("Notes")
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fleety.Domain.Alerts.AlertRuleVehicleGroupAssignment", b =>
                 {
                     b.HasOne("Fleety.Domain.Alerts.AlertRule", null)
@@ -1224,6 +1265,11 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Alerts.Alert", b =>
+                {
+                    b.Navigation("Notes");
                 });
 
             modelBuilder.Entity("Fleety.Domain.Alerts.AlertRule", b =>

@@ -23,31 +23,58 @@ public sealed class AlertActionService(
         CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(alertId, AlertAction.Resolve, cancellationToken);
 
+    public Task<ApplicationResult<AlertDto>> AssignToMeAsync(
+        Guid alertId,
+        CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(alertId, AlertAction.AssignToMe, cancellationToken);
+
+    public Task<ApplicationResult<AlertDto>> UnassignAsync(
+        Guid alertId,
+        CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(alertId, AlertAction.Unassign, cancellationToken);
+
+    public async Task<ApplicationResult<AlertDto>> AddNoteAsync(
+        Guid alertId,
+        string body,
+        CancellationToken cancellationToken = default)
+    {
+        var alert = await GetAuthorizedAlertAsync(alertId, cancellationToken);
+        if (!alert.IsSuccess)
+        {
+            return ApplicationResult<AlertDto>.Failure(alert.Error!);
+        }
+
+        try
+        {
+            alert.Value.AddNote(AlertNoteId.New(), currentOrganization.UserId, body, DateTimeOffset.UtcNow);
+        }
+        catch (ArgumentException exception)
+        {
+            return ApplicationResult<AlertDto>.Failure(ApplicationError.Validation(exception.Message));
+        }
+
+        await RecordAuditAsync(AuditActions.AlertNoteAdded, alert.Value, cancellationToken);
+        await alerts.SaveChangesAsync(cancellationToken);
+        await auditWriter.SaveChangesAsync(cancellationToken);
+
+        return await ReadUpdatedAsync(alertId, cancellationToken);
+    }
+
     private async Task<ApplicationResult<AlertDto>> ChangeStatusAsync(
         Guid alertId,
         AlertAction action,
         CancellationToken cancellationToken)
     {
-        var existing = await alertReads.GetAsync(
-            currentOrganization.OrganizationId.Value,
-            alertId,
-            cancellationToken);
-        if (existing is null || !CanAccessVehicleGroup(existing.VehicleGroupId))
+        var alertResult = await GetAuthorizedAlertAsync(alertId, cancellationToken);
+        if (!alertResult.IsSuccess)
         {
-            return ApplicationResult<AlertDto>.Failure(ApplicationError.NotFound("Alert was not found."));
+            return ApplicationResult<AlertDto>.Failure(alertResult.Error!);
         }
 
-        var alert = await alerts.GetByIdAsync(
-            currentOrganization.OrganizationId,
-            new AlertId(alertId),
-            cancellationToken);
-        if (alert is null)
-        {
-            return ApplicationResult<AlertDto>.Failure(ApplicationError.NotFound("Alert was not found."));
-        }
-
+        var alert = alertResult.Value;
         var now = DateTimeOffset.UtcNow;
         var previousStatus = alert.Status;
+        var previousAssignee = alert.AssignedToUserId;
         if (action == AlertAction.Acknowledge)
         {
             try
@@ -59,23 +86,65 @@ public sealed class AlertActionService(
                 return ApplicationResult<AlertDto>.Failure(ApplicationError.Conflict(exception.Message));
             }
         }
-        else
+        else if (action == AlertAction.Resolve)
         {
             alert.Resolve(currentOrganization.UserId, now);
         }
+        else if (action == AlertAction.AssignToMe)
+        {
+            alert.AssignTo(currentOrganization.UserId, now);
+        }
+        else
+        {
+            alert.Unassign(now);
+        }
 
-        if (alert.Status != previousStatus)
+        var changed = alert.Status != previousStatus || alert.AssignedToUserId != previousAssignee;
+        if (changed)
         {
             await RecordAuditAsync(
-                action == AlertAction.Acknowledge
-                    ? AuditActions.AlertAcknowledged
-                    : AuditActions.AlertResolved,
+                action switch
+                {
+                    AlertAction.Acknowledge => AuditActions.AlertAcknowledged,
+                    AlertAction.Resolve => AuditActions.AlertResolved,
+                    AlertAction.AssignToMe => AuditActions.AlertAssigned,
+                    _ => AuditActions.AlertUnassigned
+                },
                 alert,
                 cancellationToken);
             await alerts.SaveChangesAsync(cancellationToken);
             await auditWriter.SaveChangesAsync(cancellationToken);
         }
 
+        return await ReadUpdatedAsync(alertId, cancellationToken);
+    }
+
+    private async Task<ApplicationResult<Alert>> GetAuthorizedAlertAsync(
+        Guid alertId,
+        CancellationToken cancellationToken)
+    {
+        var existing = await alertReads.GetAsync(
+            currentOrganization.OrganizationId.Value,
+            alertId,
+            cancellationToken);
+        if (existing is null || !CanAccessVehicleGroup(existing.VehicleGroupId))
+        {
+            return ApplicationResult<Alert>.Failure(ApplicationError.NotFound("Alert was not found."));
+        }
+
+        var alert = await alerts.GetByIdAsync(
+            currentOrganization.OrganizationId,
+            new AlertId(alertId),
+            cancellationToken);
+        return alert is null
+            ? ApplicationResult<Alert>.Failure(ApplicationError.NotFound("Alert was not found."))
+            : ApplicationResult<Alert>.Success(alert);
+    }
+
+    private async Task<ApplicationResult<AlertDto>> ReadUpdatedAsync(
+        Guid alertId,
+        CancellationToken cancellationToken)
+    {
         var updated = await alertReads.GetAsync(
             currentOrganization.OrganizationId.Value,
             alertId,
@@ -104,6 +173,7 @@ public sealed class AlertActionService(
                 ["vehicleGroupId"] = alert.VehicleGroupId.Value,
                 ["sourceType"] = alert.SourceType,
                 ["sourceEventId"] = alert.SourceEventId,
+                ["assignedToUserId"] = alert.AssignedToUserId?.Value,
                 ["status"] = alert.Status
             },
             cancellationToken);
@@ -112,6 +182,8 @@ public sealed class AlertActionService(
     private enum AlertAction
     {
         Acknowledge,
-        Resolve
+        Resolve,
+        AssignToMe,
+        Unassign
     }
 }

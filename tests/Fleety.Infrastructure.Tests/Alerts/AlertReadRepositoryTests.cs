@@ -58,6 +58,44 @@ public sealed class AlertReadRepositoryTests
     }
 
     [Fact]
+    public async Task ListAsync_ProjectsAssignmentAndNotes()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var organizationId = OrganizationId.New();
+        var userId = UserId.New();
+        var group = NewGroup(organizationId, "Allowed");
+        var vehicle = NewVehicle(organizationId, group.Id, "ALLOW");
+        var geofence = NewGeofence(organizationId, group.Id);
+        var alert = NewAlert(
+            organizationId,
+            vehicle.Id,
+            group.Id,
+            geofence.Id,
+            "Assigned alert",
+            Timestamp(11));
+        alert.AssignTo(userId, Timestamp(12));
+        alert.AddNote(AlertNoteId.New(), userId, "Driver contacted", Timestamp(13));
+        database.Context.AddRange(
+            new Organization(organizationId, "Org", "UTC"),
+            group,
+            vehicle,
+            geofence,
+            alert);
+        await database.Context.SaveChangesAsync();
+
+        var results = await database.ReadRepository.ListAsync(
+            NewQuery(organizationId.Value),
+            CancellationToken.None);
+
+        var row = Assert.Single(results);
+        Assert.Equal(userId.Value, row.AssignedToUserId);
+        Assert.Equal(Timestamp(12), row.AssignedAt);
+        var note = Assert.Single(row.Notes);
+        Assert.Equal("Driver contacted", note.Body);
+        Assert.Equal(userId.Value, note.AuthorUserId);
+    }
+
+    [Fact]
     public async Task AlertRepository_EnforcesSourceIdempotency()
     {
         await using var database = await TestDatabase.CreateAsync();

@@ -423,6 +423,49 @@ public sealed class RegistryPagesTests
         Assert.Contains(">Archive</button>", html);
     }
 
+    [Fact]
+    public async Task AlertsPage_RendersAssignmentAndNoteControls()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Primary");
+        var vehicle = new Vehicle(VehicleId.New(), organizationId, vehicleGroup.Id, "FLT-100");
+        var alert = new Alert(
+            AlertId.New(),
+            organizationId,
+            vehicle.Id,
+            vehicleGroup.Id,
+            AlertSourceTypes.GeofenceEvent,
+            Guid.NewGuid(),
+            geofenceId: null,
+            sourceTelemetryRecordId: null,
+            "FLT-100 entered Depot",
+            AlertSeverities.Medium,
+            DateTimeOffset.UtcNow,
+            35.6892,
+            51.3890,
+            DateTimeOffset.UtcNow);
+        alert.AddNote(AlertNoteId.New(), UserId.New(), "Driver contacted", DateTimeOffset.UtcNow);
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryVehicleGroupRepository([vehicleGroup]),
+            new InMemoryVehicleRepository([vehicle]),
+            new InMemoryDriverRepository(),
+            new InMemoryTrackingDeviceRepository(),
+            new InMemoryDriverAssignmentRepository(),
+            new InMemoryDeviceAssignmentRepository(),
+            alertRepository: new InMemoryAlertRepository([alert]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var html = await client.GetStringAsync("/alerts");
+
+        Assert.Contains("Assigned", html);
+        Assert.Contains("Notes", html);
+        Assert.Contains("Driver contacted", html);
+        Assert.Contains("data-testid=\"alerts-assign\"", html);
+        Assert.Contains("data-testid=\"alerts-note-input\"", html);
+        Assert.Contains("data-testid=\"alerts-add-note\"", html);
+    }
+
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
         InMemoryVehicleGroupRepository vehicleGroups,
         InMemoryVehicleRepository vehicles,
@@ -435,7 +478,8 @@ public sealed class RegistryPagesTests
         IVehicleActivityReportRepository? vehicleActivity = null,
         IGeofenceRepository? geofenceRepository = null,
         IGeofenceEventHistoryRepository? geofenceEventHistory = null,
-        IAlertRuleRepository? alertRules = null)
+        IAlertRuleRepository? alertRules = null,
+        InMemoryAlertRepository? alertRepository = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -478,9 +522,9 @@ public sealed class RegistryPagesTests
                     services.AddSingleton(geofenceRepository ?? new InMemoryGeofenceRepository());
                     services.AddSingleton(geofenceEventHistory ?? new InMemoryGeofenceEventHistoryRepository());
                     services.AddSingleton(alertRules ?? new InMemoryAlertRuleRepository());
-                    var alertRepository = new InMemoryAlertRepository();
-                    services.AddSingleton<IAlertRepository>(alertRepository);
-                    services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alertRepository.Alerts));
+                    var alerts = alertRepository ?? new InMemoryAlertRepository();
+                    services.AddSingleton<IAlertRepository>(alerts);
+                    services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alerts.Alerts));
                 });
             });
     }
@@ -1347,6 +1391,15 @@ public sealed class RegistryPagesTests
                 alert.AcknowledgedAt,
                 alert.AcknowledgedByUserId?.Value,
                 alert.ResolvedAt,
-                alert.ResolvedByUserId?.Value);
+                alert.ResolvedByUserId?.Value,
+                alert.AssignedToUserId?.Value,
+                alert.AssignedAt,
+                alert.Notes
+                    .Select(note => new AlertNoteReadModel(
+                        note.Id.Value,
+                        note.AuthorUserId.Value,
+                        note.Body,
+                        note.CreatedAt))
+                    .ToArray());
     }
 }

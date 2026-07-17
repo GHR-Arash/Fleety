@@ -29,7 +29,16 @@ public sealed record AlertDto(
     Guid? AcknowledgedByUserId,
     DateTimeOffset? ResolvedAt,
     Guid? ResolvedByUserId,
+    Guid? AssignedToUserId,
+    DateTimeOffset? AssignedAt,
+    IReadOnlyCollection<AlertNoteDto> Notes,
     Guid? AlertRuleId = null);
+
+public sealed record AlertNoteDto(
+    Guid Id,
+    Guid AuthorUserId,
+    string Body,
+    DateTimeOffset CreatedAt);
 
 public sealed record AlertVehicleDto(
     Guid Id,

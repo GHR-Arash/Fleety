@@ -66,6 +66,56 @@ public sealed class AlertTests
         Assert.Throws<InvalidOperationException>(() => alert.Acknowledge(UserId.New(), Timestamp(14)));
     }
 
+    [Fact]
+    public void AssignTo_StoresAssigneeAndTimestamp()
+    {
+        var alert = NewAlert();
+        var userId = UserId.New();
+        var assignedAt = Timestamp(12);
+
+        alert.AssignTo(userId, assignedAt);
+
+        Assert.Equal(userId, alert.AssignedToUserId);
+        Assert.Equal(assignedAt, alert.AssignedAt);
+        Assert.Equal(assignedAt, alert.UpdatedAt);
+    }
+
+    [Fact]
+    public void Unassign_ClearsAssignee()
+    {
+        var alert = NewAlert();
+        alert.AssignTo(UserId.New(), Timestamp(12));
+
+        alert.Unassign(Timestamp(13));
+
+        Assert.Null(alert.AssignedToUserId);
+        Assert.Null(alert.AssignedAt);
+        Assert.Equal(Timestamp(13), alert.UpdatedAt);
+    }
+
+    [Fact]
+    public void AddNote_TrimsAndStoresNote()
+    {
+        var alert = NewAlert();
+        var userId = UserId.New();
+
+        var note = alert.AddNote(AlertNoteId.New(), userId, " Driver contacted ", Timestamp(12));
+
+        Assert.Equal("Driver contacted", note.Body);
+        Assert.Equal(userId, note.AuthorUserId);
+        Assert.Same(note, Assert.Single(alert.Notes));
+        Assert.Equal(Timestamp(12), alert.UpdatedAt);
+    }
+
+    [Fact]
+    public void AddNote_RejectsBlankBody()
+    {
+        var alert = NewAlert();
+
+        Assert.Throws<ArgumentException>(() =>
+            alert.AddNote(AlertNoteId.New(), UserId.New(), "   ", Timestamp(12)));
+    }
+
     private static Alert NewAlert(AlertRuleId? alertRuleId = null) =>
         new(
             AlertId.New(),

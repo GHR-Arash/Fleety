@@ -46,6 +46,34 @@ public static class AlertsEndpoint
             return ToHttpResult(result);
         });
 
+        group.MapPost("/{alertId:guid}/assign-to-me", async (
+            Guid alertId,
+            AlertActionService alerts,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await alerts.AssignToMeAsync(alertId, cancellationToken);
+            return ToHttpResult(result);
+        });
+
+        group.MapPost("/{alertId:guid}/unassign", async (
+            Guid alertId,
+            AlertActionService alerts,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await alerts.UnassignAsync(alertId, cancellationToken);
+            return ToHttpResult(result);
+        });
+
+        group.MapPost("/{alertId:guid}/notes", async (
+            Guid alertId,
+            AddAlertNoteBody body,
+            AlertActionService alerts,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await alerts.AddNoteAsync(alertId, body.Body, cancellationToken);
+            return ToHttpResult(result);
+        });
+
         return endpoints;
     }
 
@@ -64,4 +92,6 @@ public static class AlertsEndpoint
             _ => Results.Problem(result.Error?.Message)
         };
     }
+
+    public sealed record AddAlertNoteBody(string Body);
 }

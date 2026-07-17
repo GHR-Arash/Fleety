@@ -20,7 +20,9 @@ public sealed class AlertRepository(FleetyDbContext dbContext) : IAlertRepositor
         AlertId alertId,
         CancellationToken cancellationToken)
     {
-        return dbContext.Alerts.SingleOrDefaultAsync(
+        return dbContext.Alerts
+            .Include(alert => alert.Notes)
+            .SingleOrDefaultAsync(
             alert => alert.OrganizationId == organizationId && alert.Id == alertId,
             cancellationToken);
     }

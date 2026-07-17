@@ -16,7 +16,7 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
     {
         var organizationId = new OrganizationId(query.OrganizationId);
         var rows =
-            from alert in dbContext.Alerts
+            from alert in dbContext.Alerts.Include(alert => alert.Notes)
             where alert.OrganizationId == organizationId
             join vehicle in dbContext.Vehicles
                 on new { alert.OrganizationId, alert.VehicleId }
@@ -73,24 +73,27 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
                 rows = rows.Where(row => row.Alert.OccurredAt <= query.To.Value);
             }
 
-            return await rows
+            var selectedRows = await rows
                 .OrderByDescending(row => row.Alert.OccurredAt)
                 .ThenBy(row => row.Alert.Id)
                 .Take(query.Limit)
-                .Select(row => ToReadModel(row.Alert, row.Vehicle, row.Geofence))
                 .ToArrayAsync(cancellationToken);
+
+            return selectedRows
+                .Select(row => ToReadModel(row.Alert, row.Vehicle, row.Geofence))
+                .ToArray();
         }
 
         var projectedRows = await rows
-            .Select(row => ToReadModel(row.Alert, row.Vehicle, row.Geofence))
             .ToArrayAsync(cancellationToken);
 
         return projectedRows
-            .Where(row => query.From is null || row.OccurredAt >= query.From.Value)
-            .Where(row => query.To is null || row.OccurredAt <= query.To.Value)
-            .OrderByDescending(row => row.OccurredAt)
-            .ThenBy(row => row.AlertId)
+            .Where(row => query.From is null || row.Alert.OccurredAt >= query.From.Value)
+            .Where(row => query.To is null || row.Alert.OccurredAt <= query.To.Value)
+            .OrderByDescending(row => row.Alert.OccurredAt)
+            .ThenBy(row => row.Alert.Id)
             .Take(query.Limit)
+            .Select(row => ToReadModel(row.Alert, row.Vehicle, row.Geofence))
             .ToArray();
     }
 
@@ -101,7 +104,7 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
     {
         var orgId = new OrganizationId(organizationId);
         var rows =
-            from alert in dbContext.Alerts
+            from alert in dbContext.Alerts.Include(alert => alert.Notes)
             where alert.OrganizationId == orgId
                 && alert.Id == new AlertId(alertId)
             join vehicle in dbContext.Vehicles
@@ -119,9 +122,8 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
                 Geofence = geofence
             };
 
-        return await rows
-            .Select(row => ToReadModel(row.Alert, row.Vehicle, row.Geofence))
-            .SingleOrDefaultAsync(cancellationToken);
+        var row = await rows.SingleOrDefaultAsync(cancellationToken);
+        return row is null ? null : ToReadModel(row.Alert, row.Vehicle, row.Geofence);
     }
 
     private static AlertReadModel ToReadModel(Alert alert, Vehicle vehicle, Geofence? geofence) =>
@@ -149,7 +151,17 @@ public sealed class AlertReadRepository(FleetyDbContext dbContext) : IAlertReadR
             alert.AcknowledgedAt,
             alert.AcknowledgedByUserId?.Value,
             alert.ResolvedAt,
-            alert.ResolvedByUserId?.Value);
+            alert.ResolvedByUserId?.Value,
+            alert.AssignedToUserId?.Value,
+            alert.AssignedAt,
+            alert.Notes
+                .OrderByDescending(note => note.CreatedAt)
+                .Select(note => new AlertNoteReadModel(
+                    note.Id.Value,
+                    note.AuthorUserId.Value,
+                    note.Body,
+                    note.CreatedAt))
+                .ToArray());
 
     private bool IsSqlite()
     {

@@ -195,6 +195,9 @@
 - Slice 41 offline alert rules are implemented.
 - Alert rules now support `Offline` with nullable persisted `OfflineThresholdSeconds`; `/alert-rules` supports Offline mode and `/alerts` can filter `TelemetryOffline` alerts.
 - Latest vehicle state offline evaluation now invokes `OfflineAlertCreator`; matching active offline rules create rule-linked telemetry-sourced alerts using the last telemetry record as the idempotent source event.
+- Slice 42 alert assignment and notes foundation is implemented.
+- `AddAlertAssignmentAndNotes` migration adds nullable alert assignee fields and durable `fleety.alert_notes`.
+- Authenticated alert actions now support assign-to-me, unassign, and add-note endpoints; `/alerts` shows assignment and note context plus matching controls.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -204,8 +207,8 @@
 Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
-2. Notifications, alert assignment, notes, escalation, and schedules.
-3. Remaining alert workflow depth: notifications, assignment, notes, escalation, and schedules.
+2. Notifications, alert escalation, user-picker assignment, and schedules.
+3. Remaining alert workflow depth: notification delivery and active schedule evaluation.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

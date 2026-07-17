@@ -12,6 +12,8 @@ public sealed class Alert
     public const int SeverityMaxLength = 40;
     public const int StatusMaxLength = 40;
 
+    private readonly List<AlertNote> notes = [];
+
     private Alert()
     {
     }
@@ -123,6 +125,54 @@ public sealed class Alert
     public DateTimeOffset? ResolvedAt { get; private set; }
 
     public UserId? ResolvedByUserId { get; private set; }
+
+    public UserId? AssignedToUserId { get; private set; }
+
+    public DateTimeOffset? AssignedAt { get; private set; }
+
+    public IReadOnlyCollection<AlertNote> Notes => notes.AsReadOnly();
+
+    public void AssignTo(UserId userId, DateTimeOffset assignedAt)
+    {
+        if (assignedAt == default)
+        {
+            throw new ArgumentException("Assignment timestamp is required.", nameof(assignedAt));
+        }
+
+        if (AssignedToUserId == userId)
+        {
+            return;
+        }
+
+        AssignedToUserId = userId;
+        AssignedAt = assignedAt;
+        UpdatedAt = assignedAt;
+    }
+
+    public void Unassign(DateTimeOffset unassignedAt)
+    {
+        if (unassignedAt == default)
+        {
+            throw new ArgumentException("Unassignment timestamp is required.", nameof(unassignedAt));
+        }
+
+        if (AssignedToUserId is null)
+        {
+            return;
+        }
+
+        AssignedToUserId = null;
+        AssignedAt = null;
+        UpdatedAt = unassignedAt;
+    }
+
+    public AlertNote AddNote(AlertNoteId noteId, UserId authorUserId, string body, DateTimeOffset createdAt)
+    {
+        var note = new AlertNote(noteId, Id, authorUserId, body, createdAt);
+        notes.Add(note);
+        UpdatedAt = createdAt;
+        return note;
+    }
 
     public void Acknowledge(UserId userId, DateTimeOffset acknowledgedAt)
     {
