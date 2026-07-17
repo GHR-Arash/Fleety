@@ -147,8 +147,10 @@
 - Slice 37 trip recalculation replay adds persisted-trip loading, bounded telemetry replay, route-point rebuilding, distance/timing mutation, and updated detail responses for `POST /api/trips/{tripId}/recalculate`.
 - Slice 37 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 394/394 tests.
 - Slice 38 overspeed alert rules add `Overspeed` alert rule type, nullable persisted `SpeedThresholdKph`, active overspeed rule lookup by vehicle group, telemetry-side alert creation, and ingestion wiring after accepted telemetry is stored.
-- Overspeed alerts reuse existing alert severity, suppression, list, acknowledge, and resolve behavior. Alert rule management is still API-only.
+- Overspeed alerts reuse existing alert severity, suppression, list, acknowledge, and resolve behavior.
 - Slice 38 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 408/408 tests. EF migration discovery lists `20260716201011_AddOverspeedAlertRules` as pending.
+- Slice 39 alert rule management UI adds protected `/alert-rules`, primary navigation, geofence event and overspeed create/edit forms, vehicle-group assignment controls, rule list summaries, and active/inactive/archive actions.
+- Slice 39 verification passes: focused UI `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 28/28, isolated alert action endpoint verification passes after replacing the real audit writer with `NullAuditWriter` in the test host, and full `dotnet test Fleety.slnx` passes 411/411 tests.
 - Notifications, alert assignment/notes/escalation, active schedule evaluation, idle/offline rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
 - Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, idle/offline alert rule evaluation, or distance-based geofence hysteresis buffers.
 

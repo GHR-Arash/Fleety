@@ -19,7 +19,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
-- Geofence and overspeed alert rule management APIs, duplicate suppression, list, acknowledgement, and resolution workflow
+- Geofence and overspeed alert rule management UI/APIs, duplicate suppression, list, acknowledgement, and resolution workflow
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -284,6 +284,16 @@ The preview and export use the same authorization scope as the geofence event hi
 
 Use `/alerts` in the browser to review and act on alerts.
 
+Use `/alert-rules` in the browser to create and manage geofence event and overspeed alert rules.
+
+The page supports:
+
+- Create and edit rule name, severity, suppression window, and assigned vehicle groups
+- Choose Geofence or Overspeed rule type
+- Configure geofence event mode for geofence rules
+- Configure speed threshold kph for overspeed rules
+- Activate, deactivate, and archive rules
+
 Alert rule endpoints:
 
 - `GET /api/alert-rules`
@@ -308,7 +318,7 @@ Alert endpoints:
 - `POST /api/alerts/{alertId}/acknowledge`
 - `POST /api/alerts/{alertId}/resolve`
 
-`GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. The current source type is `GeofenceEvent`.
+`GET /api/alerts` supports optional `status`, `vehicleGroupId`, `vehicleId`, `sourceType`, `from`, `to`, and `limit` query parameters. Current source types include `GeofenceEvent` and `TelemetryOverspeed`.
 
 The `/alerts` page shows status, vehicle group, vehicle, source, and date filters; alert status/severity/source context; vehicle/geofence context; timestamp and coordinates; and actions to acknowledge or resolve alerts.
 

@@ -185,6 +185,9 @@
 - Alert rules now support `Overspeed` with a required `SpeedThresholdKph`; accepted telemetry evaluates active overspeed rules assigned to the vehicle's group and creates a telemetry-sourced alert when speed exceeds the threshold.
 - Overspeed alerts reuse existing alert severity, suppression, list, acknowledge, and resolve behavior. Alert rule management remains API-only; there is no dedicated alert rule UI page yet.
 - Slice 38 verification passes with `dotnet test Fleety.slnx`: full Debug suite passes 408/408 tests. EF migration discovery lists `20260716201011_AddOverspeedAlertRules` as pending.
+- Slice 39 alert rule management UI is implemented.
+- Protected `/alert-rules` lists non-archived alert rules, supports geofence event and overspeed create/edit forms, vehicle-group assignment, and active/inactive/archive status actions through `AlertRuleService`.
+- Slice 39 verification passes: focused UI `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 28/28, isolated alert action endpoint verification passes after replacing the real audit writer with `NullAuditWriter` in the test host, and full `dotnet test Fleety.slnx` passes 411/411 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.

@@ -32,6 +32,7 @@ public sealed class RegistryPagesTests
         { "/trips", "Trips" },
         { "/reports", "Reports" },
         { "/alerts", "Alerts" },
+        { "/alert-rules", "Alert Rules" },
         { "/geofences", "Geofences" },
         { "/geofence-events", "Geofence Events" },
         { "/vehicles", "Vehicles" },
@@ -334,6 +335,70 @@ public sealed class RegistryPagesTests
         Assert.Contains(">Activate</button>", html);
     }
 
+    [Fact]
+    public async Task AlertRulesPage_RendersManagementForAuthenticatedUser()
+    {
+        var organizationId = OrganizationId.New();
+        var primaryGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "North Region");
+        var secondaryGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Depot Fleet");
+        var geofenceRule = new AlertRule(
+            AlertRuleId.New(),
+            organizationId,
+            "Depot crossings",
+            AlertRuleTypes.GeofenceEvent,
+            AlertSeverities.Medium,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            300,
+            [primaryGroup.Id, secondaryGroup.Id]);
+        var overspeedRule = new AlertRule(
+            AlertRuleId.New(),
+            organizationId,
+            "High speed",
+            AlertRuleTypes.Overspeed,
+            AlertSeverities.High,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            600,
+            [primaryGroup.Id],
+            95);
+        overspeedRule.ChangeStatus(AlertRuleStatuses.Inactive);
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryVehicleGroupRepository([primaryGroup, secondaryGroup]),
+            new InMemoryVehicleRepository(),
+            new InMemoryDriverRepository(),
+            new InMemoryTrackingDeviceRepository(),
+            new InMemoryDriverAssignmentRepository(),
+            new InMemoryDeviceAssignmentRepository(),
+            alertRules: new InMemoryAlertRuleRepository([geofenceRule, overspeedRule]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var html = await client.GetStringAsync("/alert-rules");
+
+        Assert.Contains("Alert Rules", html);
+        Assert.Contains("href=\"/alert-rules\"", html);
+        Assert.Contains("Create Alert Rule", html);
+        Assert.Contains("data-testid=\"alert-rules-name-input\"", html);
+        Assert.Contains("data-testid=\"alert-rules-type-selector\"", html);
+        Assert.Contains("data-testid=\"alert-rules-severity-input\"", html);
+        Assert.Contains("data-testid=\"alert-rules-suppression-input\"", html);
+        Assert.Contains("data-testid=\"alert-rules-geofence-mode-input\"", html);
+        Assert.Contains("data-testid=\"alert-rules-group-assignments\"", html);
+        Assert.Contains("data-testid=\"alert-rules-group-checkbox\"", html);
+        Assert.Contains("data-testid=\"alert-rules-list\"", html);
+        Assert.Contains("data-testid=\"alert-rules-row\"", html);
+        Assert.Contains("Depot crossings", html);
+        Assert.Contains("High speed", html);
+        Assert.Contains("Geofence entered or exited - Medium - suppress 300s", html);
+        Assert.Contains("Overspeed above 95 kph - High - suppress 600s", html);
+        Assert.Contains("Groups: North Region, Depot Fleet", html);
+        Assert.Contains("Active", html);
+        Assert.Contains("Inactive", html);
+        Assert.Contains(">Edit</button>", html);
+        Assert.Contains(">Deactivate</button>", html);
+        Assert.Contains(">Activate</button>", html);
+        Assert.Contains(">Archive</button>", html);
+    }
+
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
         InMemoryVehicleGroupRepository vehicleGroups,
         InMemoryVehicleRepository vehicles,
@@ -345,7 +410,8 @@ public sealed class RegistryPagesTests
         ITripHistoryRepository? tripHistory = null,
         IVehicleActivityReportRepository? vehicleActivity = null,
         IGeofenceRepository? geofenceRepository = null,
-        IGeofenceEventHistoryRepository? geofenceEventHistory = null)
+        IGeofenceEventHistoryRepository? geofenceEventHistory = null,
+        IAlertRuleRepository? alertRules = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -372,6 +438,7 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IVehicleActivityReportRepository>();
                     services.RemoveAll<IGeofenceRepository>();
                     services.RemoveAll<IGeofenceEventHistoryRepository>();
+                    services.RemoveAll<IAlertRuleRepository>();
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
@@ -386,6 +453,7 @@ public sealed class RegistryPagesTests
                     services.AddSingleton(vehicleActivity ?? new InMemoryVehicleActivityReportRepository());
                     services.AddSingleton(geofenceRepository ?? new InMemoryGeofenceRepository());
                     services.AddSingleton(geofenceEventHistory ?? new InMemoryGeofenceEventHistoryRepository());
+                    services.AddSingleton(alertRules ?? new InMemoryAlertRuleRepository());
                     var alertRepository = new InMemoryAlertRepository();
                     services.AddSingleton<IAlertRepository>(alertRepository);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alertRepository.Alerts));
@@ -1118,6 +1186,59 @@ public sealed class RegistryPagesTests
             DateTimeOffset to,
             CancellationToken cancellationToken) =>
             Task.FromResult(false);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryAlertRuleRepository(IEnumerable<AlertRule>? alertRules = null) : IAlertRuleRepository
+    {
+        private readonly List<AlertRule> alertRules = alertRules?.ToList() ?? [];
+
+        public Task AddAsync(AlertRule alertRule, CancellationToken cancellationToken)
+        {
+            alertRules.Add(alertRule);
+            return Task.CompletedTask;
+        }
+
+        public Task<AlertRule?> GetByIdAsync(
+            OrganizationId organizationId,
+            AlertRuleId alertRuleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(alertRules.SingleOrDefault(rule =>
+                rule.OrganizationId == organizationId
+                && rule.Id == alertRuleId));
+
+        public Task<IReadOnlyCollection<AlertRule>> ListNonArchivedByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(
+                alertRules.Where(rule => rule.OrganizationId == organizationId && !rule.IsArchived).ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveGeofenceRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(
+                alertRules
+                    .Where(rule =>
+                        rule.OrganizationId == organizationId
+                        && rule.RuleType == AlertRuleTypes.GeofenceEvent
+                        && rule.Status == AlertRuleStatuses.Active
+                        && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                    .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveOverspeedRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(
+                alertRules
+                    .Where(rule =>
+                        rule.OrganizationId == organizationId
+                        && rule.RuleType == AlertRuleTypes.Overspeed
+                        && rule.Status == AlertRuleStatuses.Active
+                        && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                    .ToArray());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }

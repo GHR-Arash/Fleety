@@ -1,0 +1,437 @@
+@page "/alert-rules"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Alerts
+@using Fleety.Application.Common
+@using Fleety.Application.Fleet
+@using Fleety.Domain.Alerts
+@inject AlertRuleService AlertRuleService
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Alert Rules</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Alert Rules</h1>
+            <p>Configure geofence event and overspeed rules for vehicle groups.</p>
+        </div>
+    </section>
+
+    <section class="registry-layout">
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>@(editingRuleId is null ? "Create Alert Rule" : "Edit Alert Rule")</h2>
+                @if (editingRuleId is not null)
+                {
+                    <button class="secondary-button" type="button" @onclick="ResetForm">Cancel</button>
+                }
+            </div>
+
+            <EditForm Model="form" OnValidSubmit="SaveRuleAsync" FormName="alert-rule-management">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>Name</span>
+                    <InputText class="input" @bind-Value="form.Name" data-testid="alert-rules-name-input" />
+                </label>
+
+                <div class="field">
+                    <span>Rule type</span>
+                    <div class="segmented-control" data-testid="alert-rules-type-selector">
+                        <label>
+                            <input type="radio"
+                                   name="alert-rule-type"
+                                   checked="@(form.RuleType == AlertRuleTypes.GeofenceEvent)"
+                                   @onchange="() => SetRuleType(AlertRuleTypes.GeofenceEvent)" />
+                            <span>Geofence</span>
+                        </label>
+                        <label>
+                            <input type="radio"
+                                   name="alert-rule-type"
+                                   checked="@(form.RuleType == AlertRuleTypes.Overspeed)"
+                                   @onchange="() => SetRuleType(AlertRuleTypes.Overspeed)" />
+                            <span>Overspeed</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Severity</span>
+                        <InputSelect class="input" @bind-Value="form.Severity" data-testid="alert-rules-severity-input">
+                            <option value="@AlertSeverities.Medium">Medium</option>
+                            <option value="@AlertSeverities.High">High</option>
+                        </InputSelect>
+                    </label>
+                    <label class="field">
+                        <span>Suppression seconds</span>
+                        <InputNumber class="input" @bind-Value="form.SuppressionWindowSeconds" data-testid="alert-rules-suppression-input" />
+                    </label>
+                </div>
+
+                @if (form.RuleType == AlertRuleTypes.GeofenceEvent)
+                {
+                    <label class="field">
+                        <span>Geofence event mode</span>
+                        <InputSelect class="input" @bind-Value="form.GeofenceEventMode" data-testid="alert-rules-geofence-mode-input">
+                            <option value="@AlertRuleGeofenceEventModes.Entered">Entered</option>
+                            <option value="@AlertRuleGeofenceEventModes.Exited">Exited</option>
+                            <option value="@AlertRuleGeofenceEventModes.EnteredOrExited">Entered or exited</option>
+                        </InputSelect>
+                    </label>
+                }
+                else
+                {
+                    <label class="field">
+                        <span>Speed threshold kph</span>
+                        <InputNumber class="input" @bind-Value="form.SpeedThresholdKph" data-testid="alert-rules-speed-threshold-input" />
+                    </label>
+                }
+
+                <div class="field">
+                    <span>Assigned vehicle groups</span>
+                    @if (vehicleGroups.Count == 0)
+                    {
+                        <p class="empty-text">Create at least one vehicle group before creating an alert rule.</p>
+                    }
+                    else
+                    {
+                        <div class="data-list" data-testid="alert-rules-group-assignments">
+                            @foreach (var group in vehicleGroups)
+                            {
+                                <label class="list-row" @key="group.Id">
+                                    <input type="checkbox"
+                                           checked="@form.VehicleGroupIds.Contains(group.Id)"
+                                           @onchange="args => ToggleVehicleGroup(group.Id, args)"
+                                           data-testid="alert-rules-group-checkbox" />
+                                    <span>@group.Name</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="form-error">@errorMessage</p>
+                }
+
+                <button class="primary-button" type="submit" disabled="@isSaving">
+                    @(isSaving ? "Saving" : editingRuleId is null ? "Create" : "Update")
+                </button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Rules</h2>
+                <span class="count">@alertRules.Count</span>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading alert rules.</p>
+            }
+            else if (alertRules.Count == 0)
+            {
+                <p class="empty-text">No alert rules yet.</p>
+            }
+            else
+            {
+                <div class="data-list" data-testid="alert-rules-list">
+                    @foreach (var rule in alertRules)
+                    {
+                        <article class="list-row" @key="rule.Id" data-testid="alert-rules-row">
+                            <div class="row-main">
+                                <strong>@rule.Name</strong>
+                                <p>@RuleSummary(rule)</p>
+                                <p>@AssignedGroupSummary(rule)</p>
+                            </div>
+                            <div class="row-actions">
+                                <span class="status-pill">@rule.Status</span>
+                                <button class="secondary-button" type="button" @onclick="() => EditRule(rule)">Edit</button>
+                                <button class="secondary-button"
+                                        type="button"
+                                        disabled="@isSaving"
+                                        @onclick="() => ToggleStatusAsync(rule)">
+                                    @(rule.Status == AlertRuleStatuses.Active ? "Deactivate" : "Activate")
+                                </button>
+                                <button class="danger-button"
+                                        type="button"
+                                        disabled="@isSaving"
+                                        @onclick="() => ArchiveAsync(rule.Id)">Archive</button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly AlertRuleForm form = new();
+    private List<AlertRuleDto> alertRules = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private Guid? editingRuleId;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task SaveRuleAsync()
+    {
+        if (vehicleGroups.Count == 0)
+        {
+            errorMessage = "At least one vehicle group is required.";
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = editingRuleId is null
+                ? await AlertRuleService.CreateAsync(ToCreateRequest())
+                : await AlertRuleService.UpdateAsync(ToUpdateRequest(editingRuleId.Value));
+
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            ResetForm();
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ToggleStatusAsync(AlertRuleDto rule)
+    {
+        var nextStatus = rule.Status == AlertRuleStatuses.Active
+            ? AlertRuleStatuses.Inactive
+            : AlertRuleStatuses.Active;
+
+        await ChangeStatusAsync(rule.Id, nextStatus);
+    }
+
+    private Task ArchiveAsync(Guid ruleId) =>
+        ChangeStatusAsync(ruleId, AlertRuleStatuses.Archived);
+
+    private async Task ChangeStatusAsync(Guid ruleId, string status)
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = await AlertRuleService.ChangeStatusAsync(new(ruleId, status));
+            if (!result.IsSuccess)
+            {
+                errorMessage = result.Error?.Message;
+                return;
+            }
+
+            if (editingRuleId == ruleId)
+            {
+                ResetForm();
+            }
+
+            await LoadAsync();
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            alertRules = (await AlertRuleService.ListAsync()).ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Alert rules could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void EditRule(AlertRuleDto rule)
+    {
+        editingRuleId = rule.Id;
+        form.Name = rule.Name;
+        form.RuleType = rule.RuleType;
+        form.Severity = rule.Severity;
+        form.GeofenceEventMode = rule.GeofenceEventMode;
+        form.SpeedThresholdKph = rule.SpeedThresholdKph;
+        form.SuppressionWindowSeconds = rule.SuppressionWindowSeconds;
+        form.VehicleGroupIds.Clear();
+        foreach (var vehicleGroupId in rule.VehicleGroupIds)
+        {
+            form.VehicleGroupIds.Add(vehicleGroupId);
+        }
+
+        errorMessage = null;
+    }
+
+    private void ResetForm()
+    {
+        editingRuleId = null;
+        form.Name = string.Empty;
+        form.RuleType = AlertRuleTypes.GeofenceEvent;
+        form.Severity = AlertSeverities.Medium;
+        form.GeofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited;
+        form.SpeedThresholdKph = null;
+        form.SuppressionWindowSeconds = 300;
+        form.VehicleGroupIds.Clear();
+        errorMessage = null;
+    }
+
+    private void SetRuleType(string ruleType)
+    {
+        if (form.RuleType == ruleType)
+        {
+            return;
+        }
+
+        form.RuleType = ruleType;
+        form.GeofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited;
+        form.SpeedThresholdKph = ruleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null;
+        errorMessage = null;
+    }
+
+    private void ToggleVehicleGroup(Guid vehicleGroupId, ChangeEventArgs args)
+    {
+        if (args.Value is true)
+        {
+            form.VehicleGroupIds.Add(vehicleGroupId);
+        }
+        else
+        {
+            form.VehicleGroupIds.Remove(vehicleGroupId);
+        }
+    }
+
+    private CreateAlertRuleRequest ToCreateRequest() =>
+        new(
+            form.Name,
+            form.RuleType,
+            form.Severity,
+            form.GeofenceEventMode,
+            form.RuleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null,
+            form.SuppressionWindowSeconds,
+            form.VehicleGroupIds.ToArray());
+
+    private UpdateAlertRuleRequest ToUpdateRequest(Guid ruleId) =>
+        new(
+            ruleId,
+            form.Name,
+            form.RuleType,
+            form.Severity,
+            form.GeofenceEventMode,
+            form.RuleType == AlertRuleTypes.Overspeed ? form.SpeedThresholdKph : null,
+            form.SuppressionWindowSeconds,
+            form.VehicleGroupIds.ToArray());
+
+    private string RuleSummary(AlertRuleDto rule)
+    {
+        var typeSummary = rule.RuleType == AlertRuleTypes.Overspeed
+            ? $"Overspeed above {rule.SpeedThresholdKph.GetValueOrDefault():0.#} kph"
+            : $"Geofence {FormatGeofenceMode(rule.GeofenceEventMode)}";
+
+        return $"{typeSummary} - {rule.Severity} - suppress {rule.SuppressionWindowSeconds}s";
+    }
+
+    private string AssignedGroupSummary(AlertRuleDto rule)
+    {
+        var names = rule.VehicleGroupIds
+            .Select(vehicleGroupId => vehicleGroups.FirstOrDefault(group => group.Id == vehicleGroupId)?.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .ToArray();
+
+        return names.Length == 0 ? "No assigned groups" : $"Groups: {string.Join(", ", names)}";
+    }
+
+    private static string FormatGeofenceMode(string mode) =>
+        mode switch
+        {
+            AlertRuleGeofenceEventModes.Entered => "entered",
+            AlertRuleGeofenceEventModes.Exited => "exited",
+            _ => "entered or exited"
+        };
+
+    private sealed class AlertRuleForm : IValidatableObject
+    {
+        [Required]
+        [StringLength(AlertRule.NameMaxLength)]
+        public string Name { get; set; } = string.Empty;
+
+        public string RuleType { get; set; } = AlertRuleTypes.GeofenceEvent;
+
+        public string Severity { get; set; } = AlertSeverities.Medium;
+
+        public string GeofenceEventMode { get; set; } = AlertRuleGeofenceEventModes.EnteredOrExited;
+
+        [Range(0, AlertRule.MaximumSuppressionWindowSeconds)]
+        public int SuppressionWindowSeconds { get; set; } = 300;
+
+        [Range(0.01, AlertRule.MaximumSpeedThresholdKph)]
+        public double? SpeedThresholdKph { get; set; }
+
+        public HashSet<Guid> VehicleGroupIds { get; } = [];
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (!AlertRuleTypes.IsSupported(RuleType))
+            {
+                yield return new ValidationResult("Alert rule type is not supported.", [nameof(RuleType)]);
+            }
+
+            if (!AlertSeverities.IsSupported(Severity))
+            {
+                yield return new ValidationResult("Alert rule severity is not supported.", [nameof(Severity)]);
+            }
+
+            if (VehicleGroupIds.Count == 0)
+            {
+                yield return new ValidationResult(
+                    "At least one vehicle group is required.",
+                    [nameof(VehicleGroupIds)]);
+            }
+
+            if (RuleType == AlertRuleTypes.GeofenceEvent
+                && !AlertRuleGeofenceEventModes.IsSupported(GeofenceEventMode))
+            {
+                yield return new ValidationResult(
+                    "Geofence event mode is not supported.",
+                    [nameof(GeofenceEventMode)]);
+            }
+
+            if (RuleType == AlertRuleTypes.Overspeed && SpeedThresholdKph is null)
+            {
+                yield return new ValidationResult(
+                    "Speed threshold kph is required for overspeed rules.",
+                    [nameof(SpeedThresholdKph)]);
+            }
+        }
+    }
+}

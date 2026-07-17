@@ -61,6 +61,7 @@
 - Alert rule management foundation is implemented for geofence event and overspeed rules.
 - Alert rules are persisted in `fleety.alert_rules` with assigned vehicle groups in `fleety.alert_rule_vehicle_group_assignments`; rules include type, severity, geofence event mode, optional speed threshold kph, suppression window, status, and timestamps.
 - Alert rule management APIs are exposed at authenticated `/api/alert-rules` endpoints for list, create, detail, update, and status changes.
+- Alert rule management UI exists at `/alert-rules`; it is a protected Blazor interactive server page that calls `AlertRuleService` and `VehicleGroupService` directly, supports geofence event and overspeed create/edit forms, vehicle-group assignment, and active/inactive/archive status actions.
 - Geofence alert rule evaluation runs in `Fleety.Processing.Alerts.GeofenceAlertCreator`; matching active rules create rule-linked alerts using the rule severity.
 - Duplicate alert suppression checks active open/acknowledged alerts for the same organization, rule, vehicle, optional geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
 - Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.

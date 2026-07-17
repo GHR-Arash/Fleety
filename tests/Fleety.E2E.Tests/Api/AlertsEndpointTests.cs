@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Alerts;
+using Fleety.Application.Auditing;
 using Fleety.Application.Authorization;
 using Fleety.Domain.Alerts;
 using Fleety.Domain.Fleet;
@@ -122,8 +123,10 @@ public sealed class AlertsEndpointTests
 
                     services.RemoveAll<IAlertRepository>();
                     services.RemoveAll<IAlertReadRepository>();
+                    services.RemoveAll<IAuditWriter>();
                     services.AddSingleton<IAlertRepository>(repository);
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(repository.Alerts));
+                    services.AddSingleton<IAuditWriter>(NullAuditWriter.Instance);
                 });
             });
     }
