@@ -25,6 +25,8 @@ For a plain-language overview of geofencing behavior, workflows, alerts, and cur
 
 For a plain-language overview of trips, trip calculation, route points, reports, and recalculation, see `docs/trips-guide.md`.
 
+For a plain-language overview of idle and offline alerts, see `docs/idle-offline-alerts-guide.md`.
+
 Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation actions are audit logged internally. There is no user-facing audit log page yet.
 
 ## Local Setup
@@ -289,10 +291,11 @@ Use `/alert-rules` in the browser to create and manage geofence event, overspeed
 The page supports:
 
 - Create and edit rule name, severity, suppression window, and assigned vehicle groups
-- Choose Geofence, Overspeed, or Idle rule type
+- Choose Geofence, Overspeed, Idle, or Offline rule type
 - Configure geofence event mode for geofence rules
 - Configure speed threshold kph for overspeed rules
 - Configure idle threshold seconds for idle rules
+- Configure offline threshold seconds for offline rules
 - Activate, deactivate, and archive rules
 
 Alert rule endpoints:

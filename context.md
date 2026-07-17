@@ -9,6 +9,7 @@
 - Detailed implementation spec lives in `docs/fleety-mvp-spec.md`.
 - Concise user-facing usage documentation lives in `docs/user-manual.md` and should be updated whenever user-visible workflows, endpoints, or commands change.
 - Plain-language trips documentation lives in `docs/trips-guide.md`.
+- Plain-language idle/offline alert documentation lives in `docs/idle-offline-alerts-guide.md`.
 - Delivery roadmap lives in `docs/roadmap.md`.
 
 ## Technical State
