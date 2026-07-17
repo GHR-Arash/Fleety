@@ -64,7 +64,8 @@ public sealed class AlertRuleService(
                 request.SuppressionWindowSeconds,
                 vehicleGroupIdsResult.Value,
                 request.SpeedThresholdKph,
-                request.IdleThresholdSeconds);
+                request.IdleThresholdSeconds,
+                request.OfflineThresholdSeconds);
         }
         catch (ArgumentException exception)
         {
@@ -108,7 +109,8 @@ public sealed class AlertRuleService(
                 request.SuppressionWindowSeconds,
                 vehicleGroupIdsResult.Value,
                 request.SpeedThresholdKph,
-                request.IdleThresholdSeconds);
+                request.IdleThresholdSeconds,
+                request.OfflineThresholdSeconds);
         }
         catch (ArgumentException exception)
         {
@@ -216,6 +218,7 @@ public sealed class AlertRuleService(
             alertRule.GeofenceEventMode,
             alertRule.SpeedThresholdKph,
             alertRule.IdleThresholdSeconds,
+            alertRule.OfflineThresholdSeconds,
             alertRule.SuppressionWindowSeconds,
             alertRule.Status,
             alertRule.VehicleGroupAssignments

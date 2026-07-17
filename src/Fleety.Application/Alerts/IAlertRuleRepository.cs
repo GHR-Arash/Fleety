@@ -38,5 +38,13 @@ public interface IAlertRuleRepository
         VehicleGroupId vehicleGroupId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Lists active offline rules assigned to a vehicle group.
+    /// </summary>
+    Task<IReadOnlyCollection<AlertRule>> ListActiveOfflineRulesForVehicleGroupAsync(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

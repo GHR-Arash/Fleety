@@ -9,6 +9,7 @@ public sealed record AlertRuleDto(
     string GeofenceEventMode,
     double? SpeedThresholdKph,
     int? IdleThresholdSeconds,
+    int? OfflineThresholdSeconds,
     int SuppressionWindowSeconds,
     string Status,
     IReadOnlyCollection<Guid> VehicleGroupIds,
@@ -23,6 +24,7 @@ public sealed record CreateAlertRuleRequest(
     string GeofenceEventMode,
     double? SpeedThresholdKph,
     int? IdleThresholdSeconds,
+    int? OfflineThresholdSeconds,
     int SuppressionWindowSeconds,
     IReadOnlyCollection<Guid> VehicleGroupIds);
 
@@ -34,6 +36,7 @@ public sealed record UpdateAlertRuleRequest(
     string GeofenceEventMode,
     double? SpeedThresholdKph,
     int? IdleThresholdSeconds,
+    int? OfflineThresholdSeconds,
     int SuppressionWindowSeconds,
     IReadOnlyCollection<Guid> VehicleGroupIds);
 

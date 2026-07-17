@@ -1,3 +1,4 @@
+using Fleety.Application.Alerts;
 using Fleety.Application.Telemetry;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
@@ -76,10 +77,30 @@ public sealed class LatestVehicleStateProcessorTests
         Assert.Equal(LatestVehicleStateStatuses.Moving, freshState.Status);
     }
 
-    private static LatestVehicleStateProcessor NewProcessor(InMemoryLatestVehicleStateRepository repository)
+    [Fact]
+    public async Task EvaluateOfflineAsync_CreatesAlertsForStaleStates()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var organizationId = OrganizationId.New();
+        var staleRecord = NewTelemetryRecord(organizationId, VehicleId.New(), now.AddMinutes(-10), 35, speedKph: 42, ignitionOn: true);
+        var staleState = new LatestVehicleState(staleRecord, LatestVehicleStateStatuses.Moving, now.AddMinutes(-10));
+        var repository = new InMemoryLatestVehicleStateRepository([staleState]);
+        var alerts = new CapturingOfflineAlertCreator();
+        var processor = NewProcessor(repository, alerts);
+
+        await processor.EvaluateOfflineAsync(organizationId, now, CancellationToken.None);
+
+        var call = Assert.Single(alerts.Calls);
+        Assert.Same(staleState, call.LatestVehicleState);
+        Assert.Equal(now, call.EvaluatedAt);
+    }
+
+    private static LatestVehicleStateProcessor NewProcessor(
+        InMemoryLatestVehicleStateRepository repository,
+        IOfflineAlertCreator? offlineAlerts = null)
     {
         var options = new VehicleStateProcessingOptions();
-        return new LatestVehicleStateProcessor(repository, new VehicleStateCalculator(options), options);
+        return new LatestVehicleStateProcessor(repository, new VehicleStateCalculator(options), options, offlineAlerts);
     }
 
     private static TelemetryRecord NewTelemetryRecord(
@@ -132,6 +153,20 @@ public sealed class LatestVehicleStateProcessorTests
         public Task SaveChangesAsync(CancellationToken cancellationToken)
         {
             SaveChangesCount++;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class CapturingOfflineAlertCreator : IOfflineAlertCreator
+    {
+        public List<(LatestVehicleState LatestVehicleState, DateTimeOffset EvaluatedAt)> Calls { get; } = [];
+
+        public Task CreateAlertAsync(
+            LatestVehicleState latestVehicleState,
+            DateTimeOffset evaluatedAt,
+            CancellationToken cancellationToken)
+        {
+            Calls.Add((latestVehicleState, evaluatedAt));
             return Task.CompletedTask;
         }
     }

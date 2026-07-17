@@ -192,6 +192,9 @@
 - Latest vehicle state now tracks `StatusChangedAt`; accepted telemetry evaluates active idle rules after latest-state projection and creates `TelemetryIdle` alerts when a vehicle remains in derived `Idle` state beyond the configured threshold.
 - Alert rules now support nullable `IdleThresholdSeconds`, `/alert-rules` supports Idle mode, and `/alerts` can filter idle-sourced alerts.
 - Slice 40 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and `dotnet test Fleety.slnx --no-build` passes 426/426 tests.
+- Slice 41 offline alert rules are implemented.
+- Alert rules now support `Offline` with nullable persisted `OfflineThresholdSeconds`; `/alert-rules` supports Offline mode and `/alerts` can filter `TelemetryOffline` alerts.
+- Latest vehicle state offline evaluation now invokes `OfflineAlertCreator`; matching active offline rules create rule-linked telemetry-sourced alerts using the last telemetry record as the idempotent source event.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -202,7 +205,7 @@ Phase 2 should continue with historical activity workflows:
 
 1. Dedicated report aggregate queries if preview-row summaries become insufficient.
 2. Notifications, alert assignment, notes, escalation, and schedules.
-3. Remaining non-geofence alert rule evaluation such as offline rules.
+3. Remaining alert workflow depth: notifications, assignment, notes, escalation, and schedules.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

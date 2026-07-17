@@ -153,8 +153,9 @@
 - Slice 39 verification passes: focused UI `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 28/28, isolated alert action endpoint verification passes after replacing the real audit writer with `NullAuditWriter` in the test host, and full `dotnet test Fleety.slnx` passes 411/411 tests.
 - Slice 40 idle alert rules add `Idle` alert rule type, nullable persisted `IdleThresholdSeconds`, latest vehicle state `StatusChangedAt`, active idle rule lookup by vehicle group, telemetry/latest-state idle alert creation, ingestion wiring after latest-state projection, `/alert-rules` Idle mode, and `/alerts` idle source filtering.
 - Slice 40 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and `dotnet test Fleety.slnx --no-build` passes 426/426 tests.
-- Notifications, alert assignment/notes/escalation, active schedule evaluation, offline rule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, idle/offline alert rule evaluation, or distance-based geofence hysteresis buffers.
+- Slice 41 offline alert rules add `Offline` alert rule type, nullable persisted `OfflineThresholdSeconds`, active offline rule lookup by vehicle group, `TelemetryOffline` alert source filtering, `/alert-rules` Offline mode, and offline alert creation from latest-state offline evaluation using the last telemetry record as the idempotent source event.
+- Notifications, alert assignment/notes/escalation, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
+- Next execution target is dedicated report aggregates, notification delivery, alert assignment/notes/escalation, active schedule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

@@ -62,6 +62,7 @@ builder.Services.AddScoped<IGeofenceProcessor, GeofenceProcessor>();
 builder.Services.AddScoped<IGeofenceAlertCreator, GeofenceAlertCreator>();
 builder.Services.AddScoped<IOverspeedAlertCreator, OverspeedAlertCreator>();
 builder.Services.AddScoped<IIdleAlertCreator, IdleAlertCreator>();
+builder.Services.AddScoped<IOfflineAlertCreator, OfflineAlertCreator>();
 builder.Services.AddScoped<ILiveTrackingUpdatePublisher, SignalRLiveTrackingUpdatePublisher>();
 builder.Services.AddScoped<IGeofenceEventPublisher, SignalRGeofenceEventPublisher>();
 builder.Services.Configure<DevelopmentBootstrapOptions>(

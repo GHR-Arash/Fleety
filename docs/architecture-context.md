@@ -59,16 +59,17 @@
 - Accepted telemetry creates open geofence alerts from persisted geofence entered/exited events only when active geofence alert rules assigned to the vehicle's group match the event mode. Source event IDs are unique per organization/source type to prevent duplicate alerts from the same geofence event.
 - Accepted telemetry also evaluates active overspeed alert rules assigned to the vehicle's group and creates an open telemetry-sourced alert when speed exceeds the configured kph threshold.
 - Accepted telemetry also evaluates active idle alert rules assigned to the vehicle's group after latest-state projection and creates an open telemetry-sourced alert when the projected state is `Idle` for at least the configured duration threshold.
-- Alert rule management foundation is implemented for geofence event, overspeed, and idle rules.
-- Alert rules are persisted in `fleety.alert_rules` with assigned vehicle groups in `fleety.alert_rule_vehicle_group_assignments`; rules include type, severity, geofence event mode, optional speed threshold kph, optional idle threshold seconds, suppression window, status, and timestamps.
+- Offline state evaluation creates open telemetry-sourced alerts when active offline rules assigned to the vehicle's group match the latest state's telemetry age threshold.
+- Alert rule management foundation is implemented for geofence event, overspeed, idle, and offline rules.
+- Alert rules are persisted in `fleety.alert_rules` with assigned vehicle groups in `fleety.alert_rule_vehicle_group_assignments`; rules include type, severity, geofence event mode, optional speed threshold kph, optional idle threshold seconds, optional offline threshold seconds, suppression window, status, and timestamps.
 - Alert rule management APIs are exposed at authenticated `/api/alert-rules` endpoints for list, create, detail, update, and status changes.
-- Alert rule management UI exists at `/alert-rules`; it is a protected Blazor interactive server page that calls `AlertRuleService` and `VehicleGroupService` directly, supports geofence event, overspeed, and idle create/edit forms, vehicle-group assignment, and active/inactive/archive status actions.
+- Alert rule management UI exists at `/alert-rules`; it is a protected Blazor interactive server page that calls `AlertRuleService` and `VehicleGroupService` directly, supports geofence event, overspeed, idle, and offline create/edit forms, vehicle-group assignment, and active/inactive/archive status actions.
 - Geofence alert rule evaluation runs in `Fleety.Processing.Alerts.GeofenceAlertCreator`; matching active rules create rule-linked alerts using the rule severity.
 - Duplicate alert suppression checks active open/acknowledged alerts for the same organization, rule, vehicle, optional geofence, source type, and event-time window. Resolved alerts do not suppress later alerts.
 - Alert list and action APIs are exposed at authenticated `/api/alerts`, `/api/alerts/{alertId}/acknowledge`, and `/api/alerts/{alertId}/resolve`.
 - Alert reads and actions are organization-scoped and narrowed by vehicle-group claims when present.
 - Protected `/alerts` UI lists and filters alerts and supports acknowledge/resolve actions.
-- Offline rule evaluation, notification delivery, alert assignment, notes, active schedule evaluation, and distance-based geofence hysteresis buffers are still deferred.
+- Notification delivery, alert assignment, notes, active schedule evaluation, and distance-based geofence hysteresis buffers are still deferred.
 - Vehicle activity CSV export is exposed at authenticated `GET /api/reports/vehicle-activity.csv` and accepts optional `vehicleGroupId`, `from`, `to`, and `limit` filters.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.

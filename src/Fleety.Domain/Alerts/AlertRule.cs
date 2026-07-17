@@ -13,6 +13,7 @@ public sealed class AlertRule
     public const int MaximumSuppressionWindowSeconds = 2_592_000;
     public const double MaximumSpeedThresholdKph = 400;
     public const int MaximumIdleThresholdSeconds = 86_400;
+    public const int MaximumOfflineThresholdSeconds = 604_800;
 
     private readonly List<AlertRuleVehicleGroupAssignment> vehicleGroupAssignments = [];
 
@@ -30,7 +31,8 @@ public sealed class AlertRule
         int suppressionWindowSeconds,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
         double? speedThresholdKph = null,
-        int? idleThresholdSeconds = null)
+        int? idleThresholdSeconds = null,
+        int? offlineThresholdSeconds = null)
     {
         if (id.Value == Guid.Empty)
         {
@@ -51,7 +53,8 @@ public sealed class AlertRule
             suppressionWindowSeconds,
             vehicleGroupIds,
             speedThresholdKph,
-            idleThresholdSeconds);
+            idleThresholdSeconds,
+            offlineThresholdSeconds);
 
         UpdatedAt = CreatedAt;
     }
@@ -71,6 +74,8 @@ public sealed class AlertRule
     public double? SpeedThresholdKph { get; private set; }
 
     public int? IdleThresholdSeconds { get; private set; }
+
+    public int? OfflineThresholdSeconds { get; private set; }
 
     public int SuppressionWindowSeconds { get; private set; }
 
@@ -95,7 +100,8 @@ public sealed class AlertRule
         int suppressionWindowSeconds,
         IReadOnlyCollection<VehicleGroupId> vehicleGroupIds,
         double? speedThresholdKph = null,
-        int? idleThresholdSeconds = null)
+        int? idleThresholdSeconds = null,
+        int? offlineThresholdSeconds = null)
     {
         if (IsArchived)
         {
@@ -118,6 +124,7 @@ public sealed class AlertRule
         GeofenceEventMode = ValidateGeofenceEventMode(ruleType, geofenceEventMode);
         SpeedThresholdKph = ValidateSpeedThreshold(ruleType, speedThresholdKph);
         IdleThresholdSeconds = ValidateIdleThreshold(ruleType, idleThresholdSeconds);
+        OfflineThresholdSeconds = ValidateOfflineThreshold(ruleType, offlineThresholdSeconds);
         SuppressionWindowSeconds = ValidateSuppressionWindow(suppressionWindowSeconds);
         ReplaceVehicleGroups(vehicleGroupIds);
         UpdatedAt = DateTimeOffset.UtcNow;
@@ -242,5 +249,22 @@ public sealed class AlertRule
         }
 
         return idleThresholdSeconds.Value;
+    }
+
+    private static int? ValidateOfflineThreshold(string ruleType, int? offlineThresholdSeconds)
+    {
+        if (ruleType != AlertRuleTypes.Offline)
+        {
+            return null;
+        }
+
+        if (offlineThresholdSeconds is null or <= 0 or > MaximumOfflineThresholdSeconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(offlineThresholdSeconds),
+                $"Offline threshold must be greater than 0 and at most {MaximumOfflineThresholdSeconds} seconds.");
+        }
+
+        return offlineThresholdSeconds.Value;
     }
 }

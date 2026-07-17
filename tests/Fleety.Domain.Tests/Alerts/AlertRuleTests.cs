@@ -62,6 +62,20 @@ public sealed class AlertRuleTests
         Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
     }
 
+    [Fact]
+    public void Constructor_CreatesActiveOfflineRule()
+    {
+        var rule = NewRule(
+            ruleType: AlertRuleTypes.Offline,
+            offlineThresholdSeconds: 1800);
+
+        Assert.Equal(AlertRuleTypes.Offline, rule.RuleType);
+        Assert.Equal(1800, rule.OfflineThresholdSeconds);
+        Assert.Null(rule.SpeedThresholdKph);
+        Assert.Null(rule.IdleThresholdSeconds);
+        Assert.Equal(AlertRuleGeofenceEventModes.EnteredOrExited, rule.GeofenceEventMode);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0d)]
@@ -84,6 +98,18 @@ public sealed class AlertRuleTests
         Assert.Throws<ArgumentOutOfRangeException>(() => NewRule(
             ruleType: AlertRuleTypes.Idle,
             idleThresholdSeconds: idleThresholdSeconds));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(AlertRule.MaximumOfflineThresholdSeconds + 1)]
+    public void Constructor_RejectsInvalidOfflineThreshold(int? offlineThresholdSeconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewRule(
+            ruleType: AlertRuleTypes.Offline,
+            offlineThresholdSeconds: offlineThresholdSeconds));
     }
 
     [Fact]
@@ -125,7 +151,8 @@ public sealed class AlertRuleTests
         string geofenceEventMode = AlertRuleGeofenceEventModes.EnteredOrExited,
         int suppressionWindowSeconds = 300,
         double? speedThresholdKph = null,
-        int? idleThresholdSeconds = null) =>
+        int? idleThresholdSeconds = null,
+        int? offlineThresholdSeconds = null) =>
         new(
             AlertRuleId.New(),
             OrganizationId.New(),
@@ -136,5 +163,6 @@ public sealed class AlertRuleTests
             suppressionWindowSeconds,
             vehicleGroupIds ?? [VehicleGroupId.New()],
             speedThresholdKph,
-            idleThresholdSeconds);
+            idleThresholdSeconds,
+            offlineThresholdSeconds);
 }

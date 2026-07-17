@@ -48,6 +48,7 @@ public sealed class AlertRuleServiceTests
             AlertRuleGeofenceEventModes.EnteredOrExited,
             90,
             null,
+            null,
             300,
             [group.Id.Value]));
 
@@ -73,6 +74,7 @@ public sealed class AlertRuleServiceTests
             AlertRuleGeofenceEventModes.EnteredOrExited,
             null,
             900,
+            null,
             300,
             [group.Id.Value]));
 
@@ -80,6 +82,34 @@ public sealed class AlertRuleServiceTests
         Assert.Equal(AlertRuleTypes.Idle, result.Value.RuleType);
         Assert.Equal(900, result.Value.IdleThresholdSeconds);
         Assert.Null(result.Value.SpeedThresholdKph);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CreatesOfflineRule()
+    {
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        var service = new AlertRuleService(
+            new TestOrganizationContext(organizationId),
+            new InMemoryAlertRuleRepository(),
+            new InMemoryVehicleGroupRepository([group]));
+
+        var result = await service.CreateAsync(new CreateAlertRuleRequest(
+            "Vehicle offline",
+            AlertRuleTypes.Offline,
+            AlertSeverities.High,
+            AlertRuleGeofenceEventModes.EnteredOrExited,
+            null,
+            null,
+            1800,
+            300,
+            [group.Id.Value]));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(AlertRuleTypes.Offline, result.Value.RuleType);
+        Assert.Equal(1800, result.Value.OfflineThresholdSeconds);
+        Assert.Null(result.Value.SpeedThresholdKph);
+        Assert.Null(result.Value.IdleThresholdSeconds);
     }
 
     [Fact]
@@ -144,6 +174,7 @@ public sealed class AlertRuleServiceTests
             AlertRuleTypes.GeofenceEvent,
             AlertSeverities.Medium,
             AlertRuleGeofenceEventModes.EnteredOrExited,
+            null,
             null,
             null,
             300,
@@ -229,6 +260,18 @@ public sealed class AlertRuleServiceTests
                 .Where(rule =>
                     rule.OrganizationId == organizationId
                     && rule.RuleType == AlertRuleTypes.Idle
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveOfflineRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(AlertRules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.Offline
                     && rule.Status == AlertRuleStatuses.Active
                     && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                 .ToArray());

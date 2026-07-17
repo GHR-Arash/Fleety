@@ -1008,6 +1008,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
 
             builder.Property(alertRule => alertRule.IdleThresholdSeconds);
 
+            builder.Property(alertRule => alertRule.OfflineThresholdSeconds);
+
             builder.HasMany(alertRule => alertRule.VehicleGroupAssignments)
                 .WithOne()
                 .HasForeignKey(assignment => assignment.AlertRuleId)

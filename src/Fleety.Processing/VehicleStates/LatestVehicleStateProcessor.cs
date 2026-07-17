@@ -1,3 +1,4 @@
+using Fleety.Application.Alerts;
 using Fleety.Application.Telemetry;
 using Fleety.Domain.Identity;
 using Fleety.Domain.Telemetry;
@@ -7,9 +8,12 @@ namespace Fleety.Processing.VehicleStates;
 public sealed class LatestVehicleStateProcessor(
     ILatestVehicleStateRepository latestVehicleStates,
     VehicleStateCalculator calculator,
-    VehicleStateProcessingOptions options)
+    VehicleStateProcessingOptions options,
+    IOfflineAlertCreator? offlineAlerts = null)
     : ILatestVehicleStateProcessor
 {
+    private readonly IOfflineAlertCreator offlineAlerts = offlineAlerts ?? NullOfflineAlertCreator.Instance;
+
     public async Task<LatestVehicleState> ApplyTelemetryAsync(
         TelemetryRecord telemetryRecord,
         CancellationToken cancellationToken)
@@ -44,14 +48,10 @@ public sealed class LatestVehicleStateProcessor(
     {
         var states = await latestVehicleStates.ListByOrganizationAsync(organizationId, cancellationToken);
         var changed = 0;
+        var alertCandidates = new List<LatestVehicleState>();
 
         foreach (var state in states)
         {
-            if (state.Status == LatestVehicleStateStatuses.Offline)
-            {
-                continue;
-            }
-
             if (now - state.DeviceTimestamp <= options.OfflineTimeout)
             {
                 continue;
@@ -61,11 +61,18 @@ public sealed class LatestVehicleStateProcessor(
             {
                 changed++;
             }
+
+            alertCandidates.Add(state);
         }
 
         if (changed > 0)
         {
             await latestVehicleStates.SaveChangesAsync(cancellationToken);
+        }
+
+        foreach (var state in alertCandidates)
+        {
+            await offlineAlerts.CreateAlertAsync(state, now, cancellationToken);
         }
 
         return changed;

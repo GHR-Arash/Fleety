@@ -61,6 +61,8 @@ public sealed class AlertRulesEndpointTests
                 Severity = AlertSeverities.High,
                 GeofenceEventMode = AlertRuleGeofenceEventModes.Entered,
                 SpeedThresholdKph = (double?)null,
+                IdleThresholdSeconds = (int?)null,
+                OfflineThresholdSeconds = (int?)null,
                 SuppressionWindowSeconds = 600,
                 VehicleGroupIds = new[] { group.Id.Value }
             });
@@ -101,6 +103,7 @@ public sealed class AlertRulesEndpointTests
                 AlertRuleGeofenceEventModes.EnteredOrExited,
                 95,
                 null,
+                null,
                 300,
                 [group.Id.Value]));
         var created = await response.Content.ReadFromJsonAsync<AlertRuleDto>();
@@ -130,6 +133,7 @@ public sealed class AlertRulesEndpointTests
                 AlertRuleGeofenceEventModes.EnteredOrExited,
                 null,
                 900,
+                null,
                 300,
                 [group.Id.Value]));
         var created = await response.Content.ReadFromJsonAsync<AlertRuleDto>();
@@ -137,6 +141,36 @@ public sealed class AlertRulesEndpointTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(AlertRuleTypes.Idle, created!.RuleType);
         Assert.Equal(900, created.IdleThresholdSeconds);
+    }
+
+    [Fact]
+    public async Task Create_CreatesOfflineRule()
+    {
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "Dispatch");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryAlertRuleRepository(),
+            new InMemoryVehicleGroupRepository([group]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/alert-rules",
+            new CreateAlertRuleRequest(
+                "Vehicle offline",
+                AlertRuleTypes.Offline,
+                AlertSeverities.High,
+                AlertRuleGeofenceEventModes.EnteredOrExited,
+                null,
+                null,
+                1800,
+                300,
+                [group.Id.Value]));
+        var created = await response.Content.ReadFromJsonAsync<AlertRuleDto>();
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(AlertRuleTypes.Offline, created!.RuleType);
+        Assert.Equal(1800, created.OfflineThresholdSeconds);
     }
 
     [Fact]
@@ -164,6 +198,7 @@ public sealed class AlertRulesEndpointTests
             AlertRuleTypes.GeofenceEvent,
             AlertSeverities.Medium,
             AlertRuleGeofenceEventModes.EnteredOrExited,
+            null,
             null,
             null,
             300,
@@ -255,6 +290,18 @@ public sealed class AlertRulesEndpointTests
                 .Where(rule =>
                     rule.OrganizationId == organizationId
                     && rule.RuleType == AlertRuleTypes.Idle
+                    && rule.Status == AlertRuleStatuses.Active
+                    && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
+                .ToArray());
+
+        public Task<IReadOnlyCollection<AlertRule>> ListActiveOfflineRulesForVehicleGroupAsync(
+            OrganizationId organizationId,
+            VehicleGroupId vehicleGroupId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<AlertRule>>(AlertRules
+                .Where(rule =>
+                    rule.OrganizationId == organizationId
+                    && rule.RuleType == AlertRuleTypes.Offline
                     && rule.Status == AlertRuleStatuses.Active
                     && rule.VehicleGroupAssignments.Any(assignment => assignment.VehicleGroupId == vehicleGroupId))
                 .ToArray());
