@@ -10,4 +10,7 @@ public static class AuditTargetTypes
     public const string DeviceAssignment = "DeviceAssignment";
     public const string Trip = "Trip";
     public const string Alert = "Alert";
+    public const string OrganizationUser = "OrganizationUser";
+    public const string Account = "Account";
+    public const string Organization = "Organization";
 }

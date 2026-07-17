@@ -9,6 +9,10 @@
 - PostgreSQL is the initial persistence target.
 - EF Core with `Npgsql.EntityFrameworkCore.PostgreSQL` is the persistence baseline.
 - ASP.NET Core Identity is configured with `FleetyUser` and `FleetyRole` over `FleetyDbContext`.
+- Organization administrators manage users through `OrganizationUserService` and Identity-backed repositories. Role claims use Identity roles; selected vehicle-group restrictions are stored as `fleety:vehicle_group_id` user claims and emitted into the signed-in principal.
+- User management APIs live under authenticated `/api/users`; account password change is exposed at `/api/account/change-password`; organization settings are exposed at `/api/organization`.
+- Protected Blazor pages exist at `/users` for organization administrators, `/organization` for organization administrators, and `/account` for all signed-in users.
+- Authenticated requests check the current `FleetyUser.IsActive` flag and sign out inactive users.
 - SignalR is the realtime delivery mechanism for live tracking.
 - HTTP telemetry ingestion is first; MQTT is deferred.
 - Vehicle groups are the first fleet asset and vehicle-group authorization boundary, exposed through authenticated `/api/vehicle-groups` endpoints and a basic Blazor page at `/vehicle-groups`.
@@ -97,6 +101,7 @@
 - Development-only bootstrap/sign-in endpoints exist under `/dev/*` to seed a local organization administrator and issue the Identity application cookie for manual UI checks.
 - Development bootstrap applies EF Core migrations before seeding local organization/user/role data.
 - Development local auth stores Data Protection keys under `.artifacts/data-protection-keys` and disables cookie security-stamp validation until production account/session management is added.
+- Production account/session hardening is still needed for forced session refresh after role/group changes, password policy UX, invitations, and external OIDC if required.
 
 ## Projects
 

@@ -32,4 +32,19 @@ public sealed class Organization
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    public void UpdateDetails(string name, string defaultTimezone, DateTimeOffset updatedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(defaultTimezone);
+
+        if (updatedAt == default)
+        {
+            throw new ArgumentException("Organization update timestamp is required.", nameof(updatedAt));
+        }
+
+        Name = name.Trim();
+        DefaultTimezone = defaultTimezone.Trim();
+        UpdatedAt = updatedAt;
+    }
 }

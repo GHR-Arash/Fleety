@@ -1,0 +1,443 @@
+@page "/users"
+@attribute [Authorize(Roles = "Organization Administrator")]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Authorization
+@using Fleety.Application.Common
+@using Fleety.Application.Fleet
+@using Fleety.Application.Identity
+@inject OrganizationUserService UserService
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Users</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Users</h1>
+            <p>Manage organization users, roles, passwords, status, and vehicle group access.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="registry-layout">
+        <div class="panel">
+            <h2>Create user</h2>
+            <EditForm Model="createForm" OnValidSubmit="CreateAsync" FormName="create-user">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <label class="field">
+                    <span>Display name</span>
+                    <InputText class="input" @bind-Value="createForm.DisplayName" data-testid="users-display-name-input" />
+                </label>
+                <label class="field">
+                    <span>Email</span>
+                    <InputText class="input" @bind-Value="createForm.Email" data-testid="users-email-input" />
+                </label>
+                <label class="field">
+                    <span>Temporary password</span>
+                    <InputText type="password" class="input" @bind-Value="createForm.TemporaryPassword" data-testid="users-password-input" />
+                </label>
+
+                <fieldset class="checkbox-group" data-testid="users-role-options">
+                    <legend>Roles</legend>
+                    @foreach (var role in roles)
+                    {
+                        <label>
+                            <input type="checkbox"
+                                   checked="@createForm.Roles.Contains(role)"
+                                   @onchange="args => ToggleRole(createForm.Roles, role, args.Value)" />
+                            <span>@role</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <fieldset class="checkbox-group" data-testid="users-group-options">
+                    <legend>Vehicle groups</legend>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <label>
+                            <input type="checkbox"
+                                   checked="@createForm.VehicleGroupIds.Contains(group.Id)"
+                                   disabled="@createForm.Roles.Contains(FleetyRoles.OrganizationAdministrator)"
+                                   @onchange="args => ToggleGroup(createForm.VehicleGroupIds, group.Id, args.Value)" />
+                            <span>@group.Name</span>
+                        </label>
+                    }
+                </fieldset>
+
+                <button type="submit" class="primary-button" disabled="@isSaving" data-testid="users-create">Create user</button>
+            </EditForm>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Organization users</h2>
+                <span class="count">@FilteredUsers.Count</span>
+            </div>
+
+            <div class="form-grid">
+                <label>
+                    Status
+                    <select @bind="statusFilter" data-testid="users-status-filter">
+                        <option value="">All</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </label>
+                <label>
+                    Role
+                    <select @bind="roleFilter" data-testid="users-role-filter">
+                        <option value="">All roles</option>
+                        @foreach (var role in roles)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Vehicle group
+                    <select @bind="groupFilter" data-testid="users-group-filter">
+                        <option value="">All groups</option>
+                        @foreach (var group in vehicleGroups)
+                        {
+                            <option value="@group.Id">@group.Name</option>
+                        }
+                    </select>
+                </label>
+            </div>
+
+            @if (isLoading)
+            {
+                <p class="empty-text">Loading users.</p>
+            }
+            else if (FilteredUsers.Count == 0)
+            {
+                <p class="empty-text">No users match the current filters.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table" data-testid="users-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Status</th>
+                                <th>Roles</th>
+                                <th>Access</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var user in FilteredUsers)
+                            {
+                                <tr @key="user.Id">
+                                    <td>@user.DisplayName</td>
+                                    <td>@user.Email</td>
+                                    <td>@(user.IsActive ? "Active" : "Inactive")</td>
+                                    <td>@string.Join(", ", user.Roles)</td>
+                                    <td>@user.VehicleGroupAccessSummary</td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button type="button" class="secondary-button" data-testid="users-edit" @onclick="() => BeginEdit(user)">Edit</button>
+                                            <button type="button" class="secondary-button" data-testid="users-status" @onclick="() => ChangeStatusAsync(user)">
+                                                @(user.IsActive ? "Deactivate" : "Activate")
+                                            </button>
+                                            <button type="button" class="secondary-button" data-testid="users-reset-password" @onclick="() => BeginResetPassword(user)">Reset password</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (editForm is not null)
+    {
+        <section class="panel">
+            <h2>Edit user</h2>
+            <EditForm Model="editForm" OnValidSubmit="SaveEditAsync" FormName="edit-user">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <label class="field">
+                    <span>Display name</span>
+                    <InputText class="input" @bind-Value="editForm.DisplayName" data-testid="users-edit-display-name" />
+                </label>
+                <fieldset class="checkbox-group" data-testid="users-edit-roles">
+                    <legend>Roles</legend>
+                    @foreach (var role in roles)
+                    {
+                        <label>
+                            <input type="checkbox"
+                                   checked="@editForm.Roles.Contains(role)"
+                                   @onchange="args => ToggleRole(editForm.Roles, role, args.Value)" />
+                            <span>@role</span>
+                        </label>
+                    }
+                </fieldset>
+                <fieldset class="checkbox-group" data-testid="users-edit-groups">
+                    <legend>Vehicle groups</legend>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <label>
+                            <input type="checkbox"
+                                   checked="@editForm.VehicleGroupIds.Contains(group.Id)"
+                                   disabled="@editForm.Roles.Contains(FleetyRoles.OrganizationAdministrator)"
+                                   @onchange="args => ToggleGroup(editForm.VehicleGroupIds, group.Id, args.Value)" />
+                            <span>@group.Name</span>
+                        </label>
+                    }
+                </fieldset>
+                <div class="form-actions">
+                    <button type="submit" class="primary-button" data-testid="users-save-edit">Save</button>
+                    <button type="button" class="secondary-button" @onclick="() => editForm = null">Cancel</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+
+    @if (resetForm is not null)
+    {
+        <section class="panel">
+            <h2>Reset password</h2>
+            <EditForm Model="resetForm" OnValidSubmit="ResetPasswordAsync" FormName="reset-password">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <p>@resetForm.DisplayName</p>
+                <label class="field">
+                    <span>Temporary password</span>
+                    <InputText type="password" class="input" @bind-Value="resetForm.TemporaryPassword" data-testid="users-reset-password-input" />
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="primary-button" data-testid="users-confirm-reset-password">Reset password</button>
+                    <button type="button" class="secondary-button" @onclick="() => resetForm = null">Cancel</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+</main>
+
+@code {
+    private readonly CreateUserForm createForm = new();
+    private List<OrganizationUserDto> users = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private IReadOnlyCollection<string> roles = [];
+    private EditUserForm? editForm;
+    private ResetPasswordForm? resetForm;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? statusFilter;
+    private string? roleFilter;
+    private string? groupFilter;
+
+    private List<OrganizationUserDto> FilteredUsers =>
+        users
+            .Where(user => statusFilter != "active" || user.IsActive)
+            .Where(user => statusFilter != "inactive" || !user.IsActive)
+            .Where(user => string.IsNullOrWhiteSpace(roleFilter) || user.Roles.Contains(roleFilter))
+            .Where(user => !Guid.TryParse(groupFilter, out var groupId)
+                || user.VehicleGroupIds.Count == 0
+                || user.VehicleGroupIds.Contains(groupId))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        roles = UserService.ListRoles();
+        createForm.Roles.Add(FleetyRoles.Dispatcher);
+        vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        isLoading = true;
+        var result = await UserService.ListAsync();
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+        }
+        else
+        {
+            users = result.Value.ToList();
+        }
+
+        isLoading = false;
+    }
+
+    private async Task CreateAsync()
+    {
+        isSaving = true;
+        errorMessage = null;
+        var result = await UserService.CreateAsync(new(
+            createForm.DisplayName,
+            createForm.Email,
+            createForm.TemporaryPassword,
+            createForm.Roles,
+            createForm.VehicleGroupIds));
+        await ApplyResultAsync(result);
+        if (result.IsSuccess)
+        {
+            createForm.DisplayName = string.Empty;
+            createForm.Email = string.Empty;
+            createForm.TemporaryPassword = string.Empty;
+            createForm.VehicleGroupIds.Clear();
+        }
+
+        isSaving = false;
+    }
+
+    private void BeginEdit(OrganizationUserDto user)
+    {
+        editForm = new EditUserForm
+        {
+            UserId = user.Id,
+            DisplayName = user.DisplayName,
+            Roles = user.Roles.ToList(),
+            VehicleGroupIds = user.VehicleGroupIds.ToList()
+        };
+    }
+
+    private void BeginResetPassword(OrganizationUserDto user)
+    {
+        resetForm = new ResetPasswordForm
+        {
+            UserId = user.Id,
+            DisplayName = user.DisplayName
+        };
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (editForm is null)
+        {
+            return;
+        }
+
+        var update = await UserService.UpdateAsync(new(editForm.UserId, editForm.DisplayName));
+        if (!update.IsSuccess)
+        {
+            errorMessage = update.Error?.Message;
+            return;
+        }
+
+        var rolesResult = await UserService.ChangeRolesAsync(new(editForm.UserId, editForm.Roles));
+        if (!rolesResult.IsSuccess)
+        {
+            errorMessage = rolesResult.Error?.Message;
+            return;
+        }
+
+        var groupsResult = await UserService.ChangeVehicleGroupsAsync(new(editForm.UserId, editForm.VehicleGroupIds));
+        await ApplyResultAsync(groupsResult);
+        if (groupsResult.IsSuccess)
+        {
+            editForm = null;
+        }
+    }
+
+    private async Task ChangeStatusAsync(OrganizationUserDto user)
+    {
+        await ApplyResultAsync(await UserService.ChangeStatusAsync(new(user.Id, !user.IsActive)));
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        if (resetForm is null)
+        {
+            return;
+        }
+
+        var result = await UserService.ResetPasswordAsync(new(resetForm.UserId, resetForm.TemporaryPassword));
+        await ApplyResultAsync(result);
+        if (result.IsSuccess)
+        {
+            resetForm = null;
+        }
+    }
+
+    private async Task ApplyResultAsync(ApplicationResult<OrganizationUserDto> result)
+    {
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return;
+        }
+
+        errorMessage = null;
+        await LoadUsersAsync();
+    }
+
+    private static void ToggleRole(List<string> selected, string role, object? value)
+    {
+        Toggle(selected, role, value);
+        if (role == FleetyRoles.OrganizationAdministrator && selected.Contains(role))
+        {
+            return;
+        }
+    }
+
+    private static void ToggleGroup(List<Guid> selected, Guid groupId, object? value) =>
+        Toggle(selected, groupId, value);
+
+    private static void Toggle<T>(List<T> selected, T value, object? checkedValue)
+    {
+        var isChecked = checkedValue is true || checkedValue?.ToString() == "true";
+        if (isChecked && !selected.Contains(value))
+        {
+            selected.Add(value);
+        }
+        else if (!isChecked)
+        {
+            selected.Remove(value);
+        }
+    }
+
+    private sealed class CreateUserForm
+    {
+        [Required]
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string TemporaryPassword { get; set; } = string.Empty;
+
+        public List<string> Roles { get; } = [];
+
+        public List<Guid> VehicleGroupIds { get; } = [];
+    }
+
+    private sealed class EditUserForm
+    {
+        public Guid UserId { get; set; }
+
+        [Required]
+        public string DisplayName { get; set; } = string.Empty;
+
+        public List<string> Roles { get; set; } = [];
+
+        public List<Guid> VehicleGroupIds { get; set; } = [];
+    }
+
+    private sealed class ResetPasswordForm
+    {
+        public Guid UserId { get; set; }
+
+        public string DisplayName { get; set; } = string.Empty;
+
+        [Required]
+        public string TemporaryPassword { get; set; } = string.Empty;
+    }
+}

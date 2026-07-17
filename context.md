@@ -16,7 +16,7 @@
 
 - Phase 0 foundation is complete.
 - Workspace contains Phase 0 solution/project skeleton and specification artifacts.
-- A `.git` directory is visible, but `git status` reports this workspace is not a valid Git repository.
+- This workspace is a valid Git repository; `AGENTS.md` has an existing unstaged local modification that should not be reverted implicitly.
 - No `.codegraph/` index is present.
 - Target architecture in the spec is a modular .NET application using ASP.NET Core, Blazor/Razor Pages, PostgreSQL, SignalR, background processing, and optional TimescaleDB/MQTT as confirmed scope.
 - Source layout exists under `src/` with Domain, Application, Infrastructure, Ingestion, Processing, and Web projects.
@@ -159,8 +159,9 @@
 - Slice 43 manual alert escalation foundation adds alert escalation fields, authenticated `/api/alerts/{alertId}/escalate`, `/alerts` escalation state/action, and audit records for manual escalation of unresolved alerts.
 - Slice 44 selected alert assignment adds an active organization-user assignee lookup, authenticated `/api/alerts/{alertId}/assign`, and an assignee picker on `/alerts`.
 - Slice 45 in-app alert notifications add durable `alert_notifications`, notification creation from new unsuppressed alerts, authenticated list/mark-read APIs, and a compact notification panel on `/alerts`.
+- Slice 46 user and organization administration adds organization-scoped user management, role changes, active/inactive status, selected vehicle-group access claims, admin password reset with temporary passwords, self-service `/account` password change, `/organization` settings, related APIs, and inactive-user sign-out enforcement.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next execution target is dedicated report aggregates, email/SMS/webhook notification delivery, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
+- Next execution target is either production account/session hardening, dedicated report aggregates, email/SMS/webhook notification delivery, escalation policies/schedules, active schedule evaluation, or distance-based geofence hysteresis buffers.
 
 ## Open Decisions
 

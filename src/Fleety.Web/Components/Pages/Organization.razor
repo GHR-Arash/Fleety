@@ -1,0 +1,106 @@
+@page "/organization"
+@attribute [Authorize(Roles = "Organization Administrator")]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Identity
+@inject OrganizationSettingsService OrganizationService
+
+<PageTitle>Organization</PageTitle>
+
+<main class="app-shell narrow-shell">
+    <section class="page-header">
+        <div>
+            <h1>Organization</h1>
+            <p>Manage organization name and default timezone.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <p class="form-success">@successMessage</p>
+    }
+
+    <section class="panel">
+        <h2>Settings</h2>
+        @if (isLoading)
+        {
+            <p class="empty-text">Loading organization.</p>
+        }
+        else
+        {
+            <EditForm Model="settingsForm" OnValidSubmit="SaveAsync" FormName="organization-settings">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <label class="field">
+                    <span>Name</span>
+                    <InputText class="input" @bind-Value="settingsForm.Name" data-testid="organization-name" />
+                </label>
+                <label class="field">
+                    <span>Default timezone</span>
+                    <InputText class="input" @bind-Value="settingsForm.DefaultTimezone" data-testid="organization-timezone" />
+                </label>
+                <button type="submit" class="primary-button" disabled="@isSaving" data-testid="organization-save">Save organization</button>
+            </EditForm>
+        }
+    </section>
+</main>
+
+@code {
+    private readonly SettingsForm settingsForm = new();
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await OrganizationService.GetAsync();
+        if (result.IsSuccess)
+        {
+            settingsForm.Name = result.Value.Name;
+            settingsForm.DefaultTimezone = result.Value.DefaultTimezone;
+        }
+        else
+        {
+            errorMessage = result.Error?.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        successMessage = null;
+        errorMessage = null;
+
+        var result = await OrganizationService.UpdateAsync(new(
+            settingsForm.Name,
+            settingsForm.DefaultTimezone));
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+        }
+        else
+        {
+            settingsForm.Name = result.Value.Name;
+            settingsForm.DefaultTimezone = result.Value.DefaultTimezone;
+            successMessage = "Organization saved.";
+        }
+
+        isSaving = false;
+    }
+
+    private sealed class SettingsForm
+    {
+        [Required]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        public string DefaultTimezone { get; set; } = string.Empty;
+    }
+}

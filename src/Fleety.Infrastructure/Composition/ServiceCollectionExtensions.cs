@@ -2,6 +2,7 @@ using Fleety.Application.Auditing;
 using Fleety.Application.Alerts;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
+using Fleety.Application.Identity;
 using Fleety.Application.LiveTracking;
 using Fleety.Application.Reports;
 using Fleety.Application.Telemetry;
@@ -45,6 +46,8 @@ public static class ServiceCollectionExtensions
             .AddEntityFrameworkStores<FleetyDbContext>();
 
         services.AddScoped<IUserClaimsPrincipalFactory<FleetyUser>, FleetyUserClaimsPrincipalFactory>();
+        services.AddScoped<IOrganizationUserRepository, OrganizationUserRepository>();
+        services.AddScoped<IOrganizationSettingsRepository, OrganizationSettingsRepository>();
 
         services.AddScoped<IVehicleGroupRepository, VehicleGroupRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();

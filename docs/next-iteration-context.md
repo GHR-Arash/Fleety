@@ -205,17 +205,21 @@
 - Authenticated `/api/alerts/{alertId}/assign` assigns an alert to a selected active user in the current organization; `/alerts` includes an assignee picker and displays assignee names when available.
 - Slice 45 in-app alert notifications are implemented.
 - `AddAlertNotifications` migration adds `fleety.alert_notifications`; alert creators write unread in-app notification records for newly created unsuppressed alerts. Authenticated notification list and mark-read APIs exist, and `/alerts` shows a compact notification list.
+- Slice 46 user, organization, role, permission, and password management is implemented.
+- Organization administrators can manage users at `/users`, including create, edit display name, activate/deactivate, change roles, set selected vehicle-group access for non-admins, and reset temporary passwords.
+- Signed-in users can change their own password at `/account`; administrators can edit organization name/default timezone at `/organization`.
+- User-management APIs exist under `/api/users`, `/api/roles`, `/api/account/change-password`, and `/api/organization`; inactive users are signed out on authenticated requests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-Phase 2 should continue with historical activity workflows:
+Phase 2 should continue with account hardening or historical activity workflows:
 
-1. Dedicated report aggregate queries if preview-row summaries become insufficient.
-2. External notification channels, escalation policies, and schedules.
-3. Remaining alert workflow depth: email/SMS/webhook delivery and active schedule evaluation.
+1. Production account/session hardening: invite flow, forced session refresh, stronger password UX, optional OIDC.
+2. Dedicated report aggregate queries if preview-row summaries become insufficient.
+3. External notification channels, escalation policies, and schedules.
 4. Distance-based geofence hysteresis buffers, if time-based debounce is not enough.
 
 ## Phase 1 Non-Goals

@@ -25,4 +25,12 @@ public static class AuditActions
     public const string AlertUnassigned = "Alert.Unassigned";
     public const string AlertNoteAdded = "Alert.NoteAdded";
     public const string AlertEscalated = "Alert.Escalated";
+    public const string OrganizationUserCreated = "OrganizationUser.Created";
+    public const string OrganizationUserUpdated = "OrganizationUser.Updated";
+    public const string OrganizationUserStatusChanged = "OrganizationUser.StatusChanged";
+    public const string OrganizationUserRolesChanged = "OrganizationUser.RolesChanged";
+    public const string OrganizationUserVehicleGroupsChanged = "OrganizationUser.VehicleGroupsChanged";
+    public const string OrganizationUserPasswordReset = "OrganizationUser.PasswordReset";
+    public const string AccountPasswordChanged = "Account.PasswordChanged";
+    public const string OrganizationUpdated = "Organization.Updated";
 }

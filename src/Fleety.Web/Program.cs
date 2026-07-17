@@ -2,11 +2,13 @@ using Fleety.Application.Authorization;
 using Fleety.Application.Alerts;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
+using Fleety.Application.Identity;
 using Fleety.Application.LiveTracking;
 using Fleety.Application.Reports;
 using Fleety.Application.Telemetry;
 using Fleety.Application.Trips;
 using Fleety.Infrastructure.Composition;
+using Fleety.Infrastructure.Persistence;
 using Fleety.Ingestion.Contracts;
 using Fleety.Ingestion.Http;
 using Fleety.Processing.Trips;
@@ -18,9 +20,12 @@ using Fleety.Web.Authorization;
 using Fleety.Web.Components;
 using Fleety.Web.Development;
 using Fleety.Web.Realtime;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +58,8 @@ builder.Services.AddScoped<AlertAssigneeService>();
 builder.Services.AddScoped<AlertNotificationService>();
 builder.Services.AddScoped<IAlertNotificationWriter, AlertNotificationWriter>();
 builder.Services.AddScoped<AlertRuleService>();
+builder.Services.AddScoped<OrganizationUserService>();
+builder.Services.AddScoped<OrganizationSettingsService>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();
 builder.Services.AddSingleton(new VehicleStateProcessingOptions());
@@ -112,6 +119,28 @@ app.UseWhen(
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var identityAuthentication = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+    if (identityAuthentication.Succeeded
+        && identityAuthentication.Principal?.Identity?.IsAuthenticated == true)
+    {
+        var userIdValue = identityAuthentication.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (Guid.TryParse(userIdValue, out var userId))
+        {
+            var dbContext = context.RequestServices.GetRequiredService<FleetyDbContext>();
+            var isActive = await dbContext.Users.AnyAsync(user => user.Id == userId && user.IsActive);
+            if (!isActive)
+            {
+                await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+        }
+    }
+
+    await next();
+});
 app.UseAuthorization();
 
 app.UseAntiforgery();
@@ -131,6 +160,8 @@ app.MapGeofenceEventsEndpoint();
 app.MapAlertRulesEndpoint();
 app.MapAlertsEndpoint();
 app.MapAlertNotificationsEndpoint();
+app.MapOrganizationUsersEndpoint();
+app.MapOrganizationEndpoint();
 app.MapHttpTelemetryIngestionEndpoint();
 app.MapHub<LiveTrackingHub>("/hubs/live-tracking");
 if (app.Environment.IsDevelopment())

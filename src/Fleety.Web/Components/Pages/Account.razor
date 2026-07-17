@@ -1,0 +1,142 @@
+@page "/account"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using Fleety.Application.Identity
+@inject OrganizationUserService UserService
+
+<PageTitle>Account</PageTitle>
+
+<main class="app-shell narrow-shell">
+    <section class="page-header">
+        <div>
+            <h1>Account</h1>
+            <p>Review your access and change your password.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <p class="form-success">@successMessage</p>
+    }
+
+    <section class="panel">
+        <h2>Profile</h2>
+        @if (isLoading)
+        {
+            <p class="empty-text">Loading account.</p>
+        }
+        else if (currentUser is not null)
+        {
+            <dl class="details-list">
+                <div>
+                    <dt>Name</dt>
+                    <dd>@currentUser.DisplayName</dd>
+                </div>
+                <div>
+                    <dt>Email</dt>
+                    <dd>@currentUser.Email</dd>
+                </div>
+                <div>
+                    <dt>Roles</dt>
+                    <dd>@string.Join(", ", currentUser.Roles)</dd>
+                </div>
+                <div>
+                    <dt>Vehicle group access</dt>
+                    <dd>@currentUser.VehicleGroupAccessSummary</dd>
+                </div>
+            </dl>
+        }
+    </section>
+
+    <section class="panel account-password-panel">
+        <h2>Change password</h2>
+        <EditForm Model="passwordForm" OnValidSubmit="ChangePasswordAsync" FormName="change-password">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <label class="field">
+                <span>Current password</span>
+                <InputText type="password" class="input" @bind-Value="passwordForm.CurrentPassword" data-testid="account-current-password" />
+            </label>
+            <label class="field">
+                <span>New password</span>
+                <InputText type="password" class="input" @bind-Value="passwordForm.NewPassword" data-testid="account-new-password" />
+            </label>
+            <label class="field">
+                <span>Confirm new password</span>
+                <InputText type="password" class="input" @bind-Value="passwordForm.ConfirmNewPassword" data-testid="account-confirm-password" />
+            </label>
+            <button type="submit" class="primary-button" disabled="@isSaving" data-testid="account-change-password">Change password</button>
+        </EditForm>
+    </section>
+</main>
+
+@code {
+    private readonly PasswordForm passwordForm = new();
+    private OrganizationUserDto? currentUser;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync() => await LoadAccountAsync();
+
+    private async Task LoadAccountAsync()
+    {
+        isLoading = true;
+        var result = await UserService.GetCurrentUserAsync();
+        if (result.IsSuccess)
+        {
+            currentUser = result.Value;
+            errorMessage = null;
+        }
+        else
+        {
+            errorMessage = result.Error?.Message;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        isSaving = true;
+        successMessage = null;
+        errorMessage = null;
+
+        var result = await UserService.ChangePasswordAsync(new(
+            passwordForm.CurrentPassword,
+            passwordForm.NewPassword,
+            passwordForm.ConfirmNewPassword));
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+        }
+        else
+        {
+            currentUser = result.Value;
+            successMessage = "Password changed.";
+            passwordForm.CurrentPassword = string.Empty;
+            passwordForm.NewPassword = string.Empty;
+            passwordForm.ConfirmNewPassword = string.Empty;
+        }
+
+        isSaving = false;
+    }
+
+    private sealed class PasswordForm
+    {
+        [Required]
+        public string CurrentPassword { get; set; } = string.Empty;
+
+        [Required]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required]
+        public string ConfirmNewPassword { get; set; } = string.Empty;
+    }
+}

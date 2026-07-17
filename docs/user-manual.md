@@ -20,6 +20,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
 - Geofence, overspeed, idle, and offline alert rule management UI/APIs, duplicate suppression, list, in-app notifications, assignment, notes, escalation, acknowledgement, and resolution workflow
+- Organization user, role, permission, organization settings, and password management
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -69,6 +70,29 @@ Default development account:
 admin@fleety.local
 LocalDev123!
 ```
+
+## Account And Organization
+
+Use `/account` to review your profile, roles, vehicle-group access, and change your own password.
+
+Organization administrators can use `/users` to create users, assign roles, activate/deactivate users, reset temporary passwords, and restrict non-admin users to selected vehicle groups.
+
+Organization administrators can use `/organization` to edit the organization name and default timezone.
+
+User management endpoints:
+
+- `GET /api/users`
+- `POST /api/users`
+- `GET /api/users/{userId}`
+- `PATCH /api/users/{userId}`
+- `PATCH /api/users/{userId}/status`
+- `PATCH /api/users/{userId}/roles`
+- `PATCH /api/users/{userId}/vehicle-groups`
+- `POST /api/users/{userId}/reset-password`
+- `GET /api/roles`
+- `POST /api/account/change-password`
+- `GET /api/organization`
+- `PATCH /api/organization`
 
 ## Vehicle Groups
 
