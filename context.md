@@ -180,8 +180,11 @@
 - Slice 53 adds focused CSV exports for idle vehicles, offline vehicles, active driver activity, and maintenance records under `/api/reports`.
 - Idle/offline/driver exports reuse authorized vehicle activity report rows; maintenance CSV export reuses authorized maintenance record service rows.
 - `/reports` links to the full vehicle activity export and the new focused exports for the selected group/date filters.
+- Slice 54 adds organization timezone behavior for reports and dashboard filters.
+- Date-only report/dashboard filters resolve through the organization default timezone using `fromDate` and `toDate`; existing offset-based `from` and `to` filters remain supported.
+- Report CSV timestamps and `/reports`/`/dashboard` labels display in the organization default timezone. Invalid legacy timezone values fall back to UTC for read paths, while organization settings updates reject unrecognized timezone IDs.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 targets are organization timezone report behavior and automatic maintenance due generation.
+- Next Phase 5 target is automatic maintenance due generation.
 
 ## Open Decisions
 

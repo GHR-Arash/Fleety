@@ -36,6 +36,12 @@ public sealed class OrganizationSettingsService(
                 ApplicationError.Validation("Organization name and timezone are required."));
         }
 
+        if (!OrganizationTimeZoneService.IsValidTimezone(request.DefaultTimezone))
+        {
+            return ApplicationResult<OrganizationSettingsDto>.Failure(
+                ApplicationError.Validation("Organization timezone is not recognized by the host system."));
+        }
+
         var settings = await organizations.UpdateAsync(
             currentOrganization.OrganizationId,
             request.Name,

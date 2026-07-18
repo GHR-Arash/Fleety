@@ -7,6 +7,7 @@ using Fleety.Application.Authorization;
 using Fleety.Application.Dashboard;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
+using Fleety.Application.Identity;
 using Fleety.Application.LiveTracking;
 using Fleety.Application.Maintenance;
 using Fleety.Application.Reports;
@@ -668,6 +669,7 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IDashboardSummaryRepository>();
                     services.RemoveAll<IMaintenancePlanRepository>();
                     services.RemoveAll<IMaintenanceRecordRepository>();
+                    services.RemoveAll<IOrganizationSettingsRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IDriverRepository>(drivers);
@@ -689,6 +691,8 @@ public sealed class RegistryPagesTests
                     services.AddSingleton(dashboardSummary ?? new InMemoryDashboardSummaryRepository());
                     services.AddSingleton(maintenancePlans ?? new InMemoryMaintenancePlanRepository());
                     services.AddSingleton(maintenanceRecords ?? new InMemoryMaintenanceRecordRepository());
+                    services.AddSingleton<IOrganizationSettingsRepository>(
+                        new InMemoryOrganizationSettingsRepository(TimeZoneInfo.Utc.Id));
                 });
             });
     }
@@ -1414,6 +1418,24 @@ public sealed class RegistryPagesTests
                     .ToArray());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryOrganizationSettingsRepository(string timezone)
+        : IOrganizationSettingsRepository
+    {
+        public Task<OrganizationSettingsDto?> GetAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, "Test", timezone));
+
+        public Task<OrganizationSettingsDto?> UpdateAsync(
+            OrganizationId organizationId,
+            string name,
+            string defaultTimezone,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, name, defaultTimezone));
     }
 
     private sealed class InMemoryGeofenceRepository(IEnumerable<Geofence>? geofences = null)

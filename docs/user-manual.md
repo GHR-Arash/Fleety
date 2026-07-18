@@ -237,11 +237,13 @@ Vehicle activity report endpoint:
 - `GET /api/reports/driver-activity.csv`
 - `GET /api/reports/maintenance.csv`
 
-The vehicle activity export supports optional `vehicleGroupId`, `from`, `to`, and `limit` query parameters. It returns authorized active vehicles with active driver, latest status, latest telemetry timestamps, trip counts, distance, duration, and route point totals.
+The vehicle activity export supports optional `vehicleGroupId`, `from`, `to`, `fromDate`, `toDate`, and `limit` query parameters. It returns authorized active vehicles with active driver, latest status, latest telemetry timestamps, trip counts, distance, duration, and route point totals.
 
-Idle, offline, and driver activity exports support the same `vehicleGroupId`, `from`, `to`, and `limit` parameters. Idle and offline exports filter vehicle activity rows by latest status. Driver activity exports include rows with an active assigned driver.
+Idle, offline, and driver activity exports support the same `vehicleGroupId`, `from`, `to`, `fromDate`, `toDate`, and `limit` parameters. Idle and offline exports filter vehicle activity rows by latest status. Driver activity exports include rows with an active assigned driver.
 
-Maintenance CSV export supports optional `vehicleGroupId`, `status`, `from`, `to`, and `limit` query parameters and returns authorized maintenance records.
+Maintenance CSV export supports optional `vehicleGroupId`, `status`, `from`, `to`, `fromDate`, `toDate`, and `limit` query parameters and returns authorized maintenance records.
+
+`fromDate` and `toDate` are date-only filters in the organization's default timezone. Existing `from` and `to` timestamp filters remain supported and take precedence when supplied. Report CSV timestamps are formatted in the organization default timezone.
 
 Trip counts and route point totals include trips that overlap the selected period. `DurationSeconds` is clipped to the selected period. `DistanceMeters` uses stored route points to count route segments inside the selected period when possible. If the selected period has too few route points for a trip, the report falls back to that trip's stored full distance.
 
@@ -283,8 +285,10 @@ Optional filters:
 - `vehicleGroupId`
 - `from`
 - `to`
+- `fromDate`
+- `toDate`
 
-The response includes fleet metrics, status counts, trip summary, alert summary, maintenance due count, unavailable maintenance vehicle count, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
+`fromDate` and `toDate` are date-only filters in the organization's default timezone. Existing `from` and `to` timestamp filters remain supported and take precedence when supplied. The response includes fleet metrics, status counts, trip summary, alert summary, maintenance due count, unavailable maintenance vehicle count, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
 
 ## Maintenance Plans
 
@@ -520,4 +524,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance exports, and automatic maintenance due generation
+- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and automatic maintenance due generation

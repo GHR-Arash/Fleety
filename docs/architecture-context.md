@@ -81,6 +81,8 @@
 - Focused report CSV exports are exposed at authenticated `GET /api/reports/idle-vehicles.csv`, `/api/reports/offline-vehicles.csv`, `/api/reports/driver-activity.csv`, and `/api/reports/maintenance.csv`.
 - `VehicleActivityReportService` enforces current organization and vehicle-group authorization, then reads report rows through `IVehicleActivityReportRepository`.
 - Idle, offline, and driver activity exports reuse `VehicleActivityReportService.ListAsync`; maintenance CSV export reuses `MaintenanceRecordService.ListAsync`.
+- Report and dashboard date-only filters resolve through the current organization's default timezone via `OrganizationTimeZoneService`; existing offset-based `from`/`to` query parameters remain supported.
+- Report CSV timestamp values are formatted in the organization timezone. Invalid legacy timezone values fall back to UTC for reporting reads, while organization settings updates reject unrecognized timezone IDs.
 - `VehicleActivityReportRepository` projects active vehicles with latest state, active driver assignment, and overlapping trip aggregates from EF Core.
 - Vehicle activity report repository coverage uses relational SQLite infrastructure tests to exercise projection, organization/group filtering, active driver joins, latest state joins, and period aggregate behavior.
 - Vehicle activity `DurationSeconds` is clipped to the requested period; `DistanceMeters` uses stored trip route points for in-window route segments when a period filter is supplied, and falls back to stored full-trip distance when route data inside the period is too sparse.

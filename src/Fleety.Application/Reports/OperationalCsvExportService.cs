@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Fleety.Application.Identity;
 using Fleety.Application.Maintenance;
 using Fleety.Domain.Maintenance;
 using Fleety.Domain.Telemetry;
@@ -8,7 +9,8 @@ namespace Fleety.Application.Reports;
 
 public sealed class OperationalCsvExportService(
     VehicleActivityReportService vehicleActivityReports,
-    MaintenanceRecordService maintenanceRecords)
+    MaintenanceRecordService maintenanceRecords,
+    OrganizationTimeZoneService timeZones)
 {
     private static readonly string[] MaintenanceHeaders =
     [
@@ -34,9 +36,12 @@ public sealed class OperationalCsvExportService(
         CancellationToken cancellationToken = default)
     {
         var rows = await vehicleActivityReports.ListAsync(request, cancellationToken);
-        var csv = VehicleActivityCsvExportService.BuildCsv(rows.Where(row => row.LatestStatus == LatestVehicleStateStatuses.Idle));
+        var timeZone = await timeZones.GetCurrentTimeZoneAsync(cancellationToken);
+        var csv = VehicleActivityCsvExportService.BuildCsv(
+            rows.Where(row => row.LatestStatus == LatestVehicleStateStatuses.Idle),
+            timeZone);
         return new OperationalCsvExportResult(
-            $"fleety-idle-vehicles-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv",
+            $"fleety-idle-vehicles-{TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone):yyyyMMdd-HHmmss}.csv",
             csv);
     }
 
@@ -48,9 +53,12 @@ public sealed class OperationalCsvExportService(
         CancellationToken cancellationToken = default)
     {
         var rows = await vehicleActivityReports.ListAsync(request, cancellationToken);
-        var csv = VehicleActivityCsvExportService.BuildCsv(rows.Where(row => row.LatestStatus == LatestVehicleStateStatuses.Offline));
+        var timeZone = await timeZones.GetCurrentTimeZoneAsync(cancellationToken);
+        var csv = VehicleActivityCsvExportService.BuildCsv(
+            rows.Where(row => row.LatestStatus == LatestVehicleStateStatuses.Offline),
+            timeZone);
         return new OperationalCsvExportResult(
-            $"fleety-offline-vehicles-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv",
+            $"fleety-offline-vehicles-{TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone):yyyyMMdd-HHmmss}.csv",
             csv);
     }
 
@@ -62,9 +70,12 @@ public sealed class OperationalCsvExportService(
         CancellationToken cancellationToken = default)
     {
         var rows = await vehicleActivityReports.ListAsync(request, cancellationToken);
-        var csv = VehicleActivityCsvExportService.BuildCsv(rows.Where(row => row.ActiveDriverId is not null));
+        var timeZone = await timeZones.GetCurrentTimeZoneAsync(cancellationToken);
+        var csv = VehicleActivityCsvExportService.BuildCsv(
+            rows.Where(row => row.ActiveDriverId is not null),
+            timeZone);
         return new OperationalCsvExportResult(
-            $"fleety-driver-activity-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv",
+            $"fleety-driver-activity-{TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone):yyyyMMdd-HHmmss}.csv",
             csv);
     }
 
@@ -83,15 +94,23 @@ public sealed class OperationalCsvExportService(
             .Where(row => request.To is null || row.ScheduledAt <= request.To.Value)
             .Take(NormalizeLimit(request.Limit));
 
+        var timeZone = await timeZones.GetCurrentTimeZoneAsync(cancellationToken);
+
         return new OperationalCsvExportResult(
-            $"fleety-maintenance-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv",
-            BuildMaintenanceCsv(filtered));
+            $"fleety-maintenance-{TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone):yyyyMMdd-HHmmss}.csv",
+            BuildMaintenanceCsv(filtered, timeZone));
     }
 
     /// <summary>
     /// Builds a spreadsheet-safe CSV document for maintenance record exports.
     /// </summary>
-    public static string BuildMaintenanceCsv(IEnumerable<MaintenanceRecordDto> rows)
+    public static string BuildMaintenanceCsv(IEnumerable<MaintenanceRecordDto> rows) =>
+        BuildMaintenanceCsv(rows, TimeZoneInfo.Utc);
+
+    /// <summary>
+    /// Builds a spreadsheet-safe CSV document for maintenance records in the selected timezone.
+    /// </summary>
+    public static string BuildMaintenanceCsv(IEnumerable<MaintenanceRecordDto> rows, TimeZoneInfo timeZone)
     {
         var builder = new StringBuilder();
         AppendRow(builder, MaintenanceHeaders);
@@ -105,8 +124,8 @@ public sealed class OperationalCsvExportService(
                 row.MaintenancePlanId.ToString(),
                 row.VehicleId.ToString(),
                 row.VehicleGroupId.ToString(),
-                FormatTimestamp(row.ScheduledAt),
-                row.CompletedAt is null ? string.Empty : FormatTimestamp(row.CompletedAt.Value),
+                OrganizationReportTime.FormatTimestamp(row.ScheduledAt, timeZone),
+                row.CompletedAt is null ? string.Empty : OrganizationReportTime.FormatTimestamp(row.CompletedAt.Value, timeZone),
                 row.CompletedOdometerMeters?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 row.CompletedEngineHours?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                 row.CostAmount?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
@@ -161,8 +180,6 @@ public sealed class OperationalCsvExportService(
         };
     }
 
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 }
 
 public sealed record MaintenanceCsvExportRequest(

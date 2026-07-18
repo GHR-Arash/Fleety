@@ -99,4 +99,31 @@ public sealed class VehicleActivityCsvExportServiceTests
         Assert.Single(lines);
         Assert.StartsWith("VehicleId,VehicleGroupId,PlateNumber", lines[0], StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void BuildCsv_FormatsTimestampsInRequestedTimezone()
+    {
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(TimeZoneInfo.Utc.Id);
+        var lastTelemetryAt = new DateTimeOffset(2026, 7, 14, 10, 15, 30, TimeSpan.FromHours(3));
+
+        var csv = VehicleActivityCsvExportService.BuildCsv([
+            new VehicleActivityReportRow(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "FLT-300",
+                null,
+                null,
+                "Moving",
+                lastTelemetryAt,
+                lastTelemetryAt,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0)
+        ], timeZone);
+
+        Assert.Contains("2026-07-14T07:15:30.0000000+00:00", csv);
+    }
 }

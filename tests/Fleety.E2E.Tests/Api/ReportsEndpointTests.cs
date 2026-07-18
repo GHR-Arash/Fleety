@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Authorization;
 using Fleety.Application.Fleet;
+using Fleety.Application.Identity;
 using Fleety.Application.Maintenance;
 using Fleety.Application.Reports;
 using Fleety.Domain.Fleet;
@@ -90,6 +91,43 @@ public sealed class ReportsEndpointTests
 
         Assert.Single(csv.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("VehicleId,VehicleGroupId,PlateNumber", csv);
+    }
+
+    [Fact]
+    public async Task VehicleActivity_DateOnlyFiltersResolveInOrganizationTimezone()
+    {
+        var organizationId = OrganizationId.New();
+        var groupId = Guid.NewGuid();
+        var repository = new InMemoryVehicleActivityReportRepository([NewRow(groupId, "DATE")]);
+        var timeZone = NonUtcTimeZone();
+        await using var app = CreateAuthenticatedApp(repository, timezone: timeZone.Id);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        _ = await client.GetStringAsync("/api/reports/vehicle-activity.csv?fromDate=2026-07-18&toDate=2026-07-18");
+
+        Assert.NotNull(repository.LastQuery);
+        Assert.Equal(OrganizationReportTime.StartOfDay(new DateOnly(2026, 7, 18), timeZone), repository.LastQuery.From);
+        Assert.Equal(OrganizationReportTime.EndOfDay(new DateOnly(2026, 7, 18), timeZone), repository.LastQuery.To);
+    }
+
+    [Fact]
+    public async Task VehicleActivity_ExplicitOffsetsTakePrecedenceOverDateOnlyFilters()
+    {
+        var organizationId = OrganizationId.New();
+        var repository = new InMemoryVehicleActivityReportRepository([NewRow(Guid.NewGuid(), "OFFSET")]);
+        await using var app = CreateAuthenticatedApp(repository, timezone: TimeZoneInfo.Utc.Id);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+        var from = "2026-07-18T03:00:00.0000000%2B03:00";
+        var to = "2026-07-18T04:00:00.0000000%2B03:00";
+
+        _ = await client.GetStringAsync(
+            $"/api/reports/vehicle-activity.csv?from={from}&to={to}&fromDate=2026-07-19&toDate=2026-07-19");
+
+        Assert.NotNull(repository.LastQuery);
+        Assert.Equal(new DateTimeOffset(2026, 7, 18, 3, 0, 0, TimeSpan.FromHours(3)), repository.LastQuery.From);
+        Assert.Equal(new DateTimeOffset(2026, 7, 18, 4, 0, 0, TimeSpan.FromHours(3)), repository.LastQuery.To);
     }
 
     [Fact]
@@ -185,7 +223,8 @@ public sealed class ReportsEndpointTests
 
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
         InMemoryVehicleActivityReportRepository repository,
-        InMemoryMaintenanceRecordRepository? maintenanceRecords = null)
+        InMemoryMaintenanceRecordRepository? maintenanceRecords = null,
+        string? timezone = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -202,8 +241,11 @@ public sealed class ReportsEndpointTests
 
                     services.RemoveAll<IVehicleActivityReportRepository>();
                     services.RemoveAll<IMaintenanceRecordRepository>();
+                    services.RemoveAll<IOrganizationSettingsRepository>();
                     services.AddSingleton<IVehicleActivityReportRepository>(repository);
                     services.AddSingleton<IMaintenanceRecordRepository>(maintenanceRecords ?? new InMemoryMaintenanceRecordRepository([]));
+                    services.AddSingleton<IOrganizationSettingsRepository>(
+                        new InMemoryOrganizationSettingsRepository(timezone ?? TimeZoneInfo.Utc.Id));
                 });
             });
     }
@@ -240,6 +282,29 @@ public sealed class ReportsEndpointTests
             1200,
             900,
             5);
+    }
+
+    private static TimeZoneInfo NonUtcTimeZone()
+    {
+        foreach (var id in new[] { "Asia/Tehran", "Iran Standard Time", "India Standard Time" })
+        {
+            try
+            {
+                var timeZone = TimeZoneInfo.FindSystemTimeZoneById(id);
+                if (timeZone.GetUtcOffset(new DateTime(2026, 7, 18)) != TimeSpan.Zero)
+                {
+                    return timeZone;
+                }
+            }
+            catch (TimeZoneNotFoundException)
+            {
+            }
+            catch (InvalidTimeZoneException)
+            {
+            }
+        }
+
+        throw new InvalidOperationException("No non-UTC timezone is available for the test host.");
     }
 
     private sealed class TestAuthHandler(
@@ -288,6 +353,7 @@ public sealed class ReportsEndpointTests
             VehicleActivityReportQuery query,
             CancellationToken cancellationToken)
         {
+            LastQuery = query;
             var results = rows
                 .Where(row => query.VehicleGroupId is null || row.VehicleGroupId == query.VehicleGroupId)
                 .Where(row => query.VehicleGroupIds.Count == 0 || query.VehicleGroupIds.Contains(row.VehicleGroupId))
@@ -296,6 +362,8 @@ public sealed class ReportsEndpointTests
 
             return Task.FromResult<IReadOnlyCollection<VehicleActivityReportRow>>(results);
         }
+
+        public VehicleActivityReportQuery? LastQuery { get; private set; }
     }
 
     private sealed class InMemoryMaintenanceRecordRepository(IEnumerable<MaintenanceRecord> maintenanceRecords)
@@ -323,5 +391,23 @@ public sealed class ReportsEndpointTests
                 maintenanceRecords.Where(record => record.OrganizationId == organizationId).ToArray());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryOrganizationSettingsRepository(string timezone)
+        : IOrganizationSettingsRepository
+    {
+        public Task<OrganizationSettingsDto?> GetAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, "Test", timezone));
+
+        public Task<OrganizationSettingsDto?> UpdateAsync(
+            OrganizationId organizationId,
+            string name,
+            string defaultTimezone,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, name, defaultTimezone));
     }
 }

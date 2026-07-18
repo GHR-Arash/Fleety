@@ -1,4 +1,5 @@
 using Fleety.Application.Authorization;
+using Fleety.Application.Identity;
 using Fleety.Application.Reports;
 using Fleety.Domain.Identity;
 
@@ -13,9 +14,11 @@ public sealed class VehicleActivityReportServiceTests
         var groupId = Guid.NewGuid();
         var row = NewRow(groupId, "FLT-100");
         var repository = new InMemoryVehicleActivityReportRepository([row]);
+        var context = new TestOrganizationContext(organizationId);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
 
         var results = await service.ListAsync(new(groupId, null, null, null));
 
@@ -36,9 +39,11 @@ public sealed class VehicleActivityReportServiceTests
         var repository = new InMemoryVehicleActivityReportRepository([
             NewRow(blockedGroupId, "BLOCK")
         ]);
+        var context = new TestOrganizationContext(organizationId, [allowedGroupId]);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId, [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
 
         var results = await service.ListAsync(new(blockedGroupId, null, null, null));
 
@@ -52,9 +57,11 @@ public sealed class VehicleActivityReportServiceTests
         var organizationId = OrganizationId.New();
         var allowedGroupId = Guid.NewGuid();
         var repository = new InMemoryVehicleActivityReportRepository([]);
+        var context = new TestOrganizationContext(organizationId, [allowedGroupId]);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId, [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
 
         await service.ListAsync(new(null, null, null, 5000));
 
@@ -68,9 +75,11 @@ public sealed class VehicleActivityReportServiceTests
         var organizationId = OrganizationId.New();
         var requestedGroupId = Guid.NewGuid();
         var repository = new InMemoryVehicleActivityReportRepository([]);
+        var context = new TestOrganizationContext(organizationId);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
         var from = DateTimeOffset.UtcNow.AddDays(-1);
         var to = DateTimeOffset.UtcNow;
 
@@ -93,9 +102,11 @@ public sealed class VehicleActivityReportServiceTests
         var repository = new InMemoryVehicleActivityReportRepository([
             NewRow(blockedGroupId, "BLOCK")
         ]);
+        var context = new TestOrganizationContext(organizationId, [allowedGroupId]);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId, [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
 
         var result = await service.ExportCsvAsync(new(blockedGroupId, null, null, null));
 
@@ -110,9 +121,11 @@ public sealed class VehicleActivityReportServiceTests
         var organizationId = OrganizationId.New();
         var allowedGroupId = Guid.NewGuid();
         var repository = new InMemoryVehicleActivityReportRepository([]);
+        var context = new TestOrganizationContext(organizationId, [allowedGroupId]);
         var service = new VehicleActivityReportService(
-            new TestOrganizationContext(organizationId, [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewTimeZoneService(context));
 
         await service.ExportCsvAsync(new(null, null, null, null));
 
@@ -138,6 +151,9 @@ public sealed class VehicleActivityReportServiceTests
             0,
             0);
     }
+
+    private static OrganizationTimeZoneService NewTimeZoneService(TestOrganizationContext context) =>
+        new(context, new InMemoryOrganizationSettingsRepository(context.OrganizationId.Value, TimeZoneInfo.Utc.Id));
 
     private sealed class TestOrganizationContext(
         OrganizationId organizationId,
@@ -173,5 +189,25 @@ public sealed class VehicleActivityReportServiceTests
 
             return Task.FromResult<IReadOnlyCollection<VehicleActivityReportRow>>(results);
         }
+    }
+
+    private sealed class InMemoryOrganizationSettingsRepository(Guid organizationId, string timezone)
+        : IOrganizationSettingsRepository
+    {
+        public Task<OrganizationSettingsDto?> GetAsync(
+            OrganizationId requestedOrganizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                requestedOrganizationId.Value == organizationId
+                    ? new OrganizationSettingsDto(organizationId, "Test", timezone)
+                    : null);
+
+        public Task<OrganizationSettingsDto?> UpdateAsync(
+            OrganizationId requestedOrganizationId,
+            string name,
+            string defaultTimezone,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(requestedOrganizationId.Value, name, defaultTimezone));
     }
 }

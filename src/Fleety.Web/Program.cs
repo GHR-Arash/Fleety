@@ -66,6 +66,7 @@ builder.Services.AddScoped<MaintenancePlanService>();
 builder.Services.AddScoped<MaintenanceRecordService>();
 builder.Services.AddScoped<OrganizationUserService>();
 builder.Services.AddScoped<OrganizationSettingsService>();
+builder.Services.AddScoped<OrganizationTimeZoneService>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();
 builder.Services.AddSingleton(new VehicleStateProcessingOptions());

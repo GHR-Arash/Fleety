@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Authorization;
 using Fleety.Application.Dashboard;
+using Fleety.Application.Identity;
 using Fleety.Domain.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -53,6 +54,24 @@ public sealed class DashboardEndpointTests
     }
 
     [Fact]
+    public async Task Summary_DateOnlyFiltersResolveBeforeQueryingRepository()
+    {
+        var organizationId = OrganizationId.New();
+        var repository = new InMemoryDashboardSummaryRepository();
+        await using var app = CreateAuthenticatedApp(repository);
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        _ = await client.GetFromJsonAsync<DashboardSummaryDto>(
+            "/api/dashboard/summary?fromDate=2026-07-18&toDate=2026-07-18");
+
+        Assert.NotNull(repository.LastQuery);
+        Assert.Equal(new DateTimeOffset(2026, 7, 18, 0, 0, 0, TimeSpan.Zero), repository.LastQuery.From);
+        Assert.Equal(new DateTimeOffset(2026, 7, 18, 23, 59, 59, 999, TimeSpan.Zero).AddTicks(9999), repository.LastQuery.To);
+    }
+
+
+    [Fact]
     public async Task Summary_ReturnsNotFoundForRestrictedVehicleGroup()
     {
         var organizationId = OrganizationId.New();
@@ -84,7 +103,10 @@ public sealed class DashboardEndpointTests
                         _ => { });
 
                     services.RemoveAll<IDashboardSummaryRepository>();
+                    services.RemoveAll<IOrganizationSettingsRepository>();
                     services.AddSingleton<IDashboardSummaryRepository>(repository);
+                    services.AddSingleton<IOrganizationSettingsRepository>(
+                        new InMemoryOrganizationSettingsRepository(TimeZoneInfo.Utc.Id));
                 });
             });
     }
@@ -138,10 +160,13 @@ public sealed class DashboardEndpointTests
 
     private sealed class InMemoryDashboardSummaryRepository : IDashboardSummaryRepository
     {
+        public DashboardSummaryQuery? LastQuery { get; private set; }
+
         public Task<DashboardSummaryDto> GetSummaryAsync(
             DashboardSummaryQuery query,
             CancellationToken cancellationToken)
         {
+            LastQuery = query;
             return Task.FromResult(new DashboardSummaryDto(
                 query.From ?? query.EvaluatedAt,
                 query.To ?? query.EvaluatedAt,
@@ -151,5 +176,23 @@ public sealed class DashboardEndpointTests
                 new DashboardAlertSummaryDto(0, 0, 0, "/alerts"),
                 new DashboardMaintenanceSummaryDto(0, 0, "/maintenance")));
         }
+    }
+
+    private sealed class InMemoryOrganizationSettingsRepository(string timezone)
+        : IOrganizationSettingsRepository
+    {
+        public Task<OrganizationSettingsDto?> GetAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, "Test", timezone));
+
+        public Task<OrganizationSettingsDto?> UpdateAsync(
+            OrganizationId organizationId,
+            string name,
+            string defaultTimezone,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<OrganizationSettingsDto?>(
+                new OrganizationSettingsDto(organizationId.Value, name, defaultTimezone));
     }
 }

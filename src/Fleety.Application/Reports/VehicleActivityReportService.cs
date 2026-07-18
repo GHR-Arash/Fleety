@@ -1,10 +1,12 @@
 using Fleety.Application.Authorization;
+using Fleety.Application.Identity;
 
 namespace Fleety.Application.Reports;
 
 public sealed class VehicleActivityReportService(
     ICurrentOrganizationContext currentOrganization,
-    IVehicleActivityReportRepository repository)
+    IVehicleActivityReportRepository repository,
+    OrganizationTimeZoneService timeZones)
 {
     private const int DefaultLimit = 500;
     private const int MaxLimit = 1000;
@@ -34,8 +36,9 @@ public sealed class VehicleActivityReportService(
         CancellationToken cancellationToken = default)
     {
         var rows = await ListAsync(request, cancellationToken);
-        var csv = VehicleActivityCsvExportService.BuildCsv(rows);
-        var filename = $"fleety-vehicle-activity-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.csv";
+        var timeZone = await timeZones.GetCurrentTimeZoneAsync(cancellationToken);
+        var csv = VehicleActivityCsvExportService.BuildCsv(rows, timeZone);
+        var filename = $"fleety-vehicle-activity-{TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone):yyyyMMdd-HHmmss}.csv";
 
         return new VehicleActivityCsvExportResult(filename, csv);
     }

@@ -239,6 +239,10 @@
 - `/api/reports/idle-vehicles.csv`, `/api/reports/offline-vehicles.csv`, and `/api/reports/driver-activity.csv` reuse authorized vehicle activity report rows.
 - `/api/reports/maintenance.csv` reuses authorized maintenance record service rows and supports optional vehicle-group, status, schedule-window, and limit filters.
 - `/reports` links to vehicle activity, idle vehicle, offline vehicle, driver activity, and maintenance CSV exports.
+- Slice 54 organization timezone report behavior is implemented.
+- `/reports`, `/dashboard`, report CSV endpoints, and the dashboard summary endpoint support organization-local date-only filters through `fromDate` and `toDate` while preserving existing offset-based `from` and `to` parameters.
+- Vehicle activity, idle, offline, driver activity, and maintenance CSV timestamps are formatted in the organization default timezone.
+- Reporting reads fall back to UTC for invalid legacy timezone values; organization settings updates reject unrecognized timezone IDs.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -247,7 +251,7 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Later: organization timezone report behavior and automatic maintenance due generation.
+1. Later: automatic maintenance due generation.
 
 ## Phase 1 Non-Goals
 

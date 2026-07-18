@@ -25,7 +25,10 @@ public static class VehicleActivityCsvExportService
         "RoutePointCount"
     ];
 
-    public static string BuildCsv(IEnumerable<VehicleActivityReportRow> rows)
+    public static string BuildCsv(IEnumerable<VehicleActivityReportRow> rows) =>
+        BuildCsv(rows, TimeZoneInfo.Utc);
+
+    public static string BuildCsv(IEnumerable<VehicleActivityReportRow> rows, TimeZoneInfo timeZone)
     {
         var builder = new StringBuilder();
         AppendRow(builder, Headers);
@@ -40,8 +43,8 @@ public static class VehicleActivityCsvExportService
                 row.ActiveDriverId?.ToString() ?? string.Empty,
                 row.ActiveDriverName ?? string.Empty,
                 row.LatestStatus,
-                row.LastTelemetryAt is null ? string.Empty : FormatTimestamp(row.LastTelemetryAt.Value),
-                row.LastReceivedAt is null ? string.Empty : FormatTimestamp(row.LastReceivedAt.Value),
+                row.LastTelemetryAt is null ? string.Empty : OrganizationReportTime.FormatTimestamp(row.LastTelemetryAt.Value, timeZone),
+                row.LastReceivedAt is null ? string.Empty : OrganizationReportTime.FormatTimestamp(row.LastReceivedAt.Value, timeZone),
                 row.TripCount.ToString(CultureInfo.InvariantCulture),
                 row.CompletedTripCount.ToString(CultureInfo.InvariantCulture),
                 row.ActiveTripCount.ToString(CultureInfo.InvariantCulture),
@@ -97,11 +100,6 @@ public static class VehicleActivityCsvExportService
             '=' or '+' or '-' or '@' or '\t' or '\r' or '\n' => $"'{value}",
             _ => value
         };
-    }
-
-    private static string FormatTimestamp(DateTimeOffset timestamp)
-    {
-        return timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
     }
 
     private static string FormatNumber(double value)

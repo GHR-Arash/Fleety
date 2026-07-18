@@ -4,8 +4,11 @@
 @using System.Globalization
 @using Fleety.Application.Dashboard
 @using Fleety.Application.Fleet
+@using Fleety.Application.Identity
+@using Fleety.Application.Reports
 @inject DashboardSummaryService DashboardSummaryService
 @inject VehicleGroupService VehicleGroupService
+@inject OrganizationTimeZoneService TimeZones
 
 <PageTitle>Dashboard</PageTitle>
 
@@ -63,9 +66,9 @@
     else
     {
         <section class="dashboard-period" data-testid="dashboard-period">
-            <span>@summary.From.ToLocalTime().ToString("g")</span>
+            <span>@FormatTimestamp(summary.From)</span>
             <strong>to</strong>
-            <span>@summary.To.ToLocalTime().ToString("g")</span>
+            <span>@FormatTimestamp(summary.To)</span>
         </section>
 
         <section class="dashboard-metrics" data-testid="dashboard-metrics" aria-label="Dashboard metrics">
@@ -176,11 +179,13 @@
     private DateTime? toDate;
     private bool isLoading = true;
     private string? errorMessage;
+    private TimeZoneInfo organizationTimeZone = TimeZoneInfo.Utc;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
+            organizationTimeZone = await TimeZones.GetCurrentTimeZoneAsync();
             vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
             await LoadDashboardAsync();
         }
@@ -200,8 +205,8 @@
         {
             summary = await DashboardSummaryService.GetSummaryAsync(new(
                 ParseGuid(vehicleGroupIdText),
-                ToStartOfDay(fromDate),
-                ToEndOfDay(toDate)));
+                OrganizationReportTime.StartOfDay(fromDate, organizationTimeZone),
+                OrganizationReportTime.EndOfDay(toDate, organizationTimeZone)));
         }
         catch (Exception exception)
         {
@@ -224,18 +229,6 @@
     private static Guid? ParseGuid(string? value)
     {
         return Guid.TryParse(value, out var parsed) ? parsed : null;
-    }
-
-    private static DateTimeOffset? ToStartOfDay(DateTime? value)
-    {
-        return value is null ? null : new DateTimeOffset(value.Value.Date, TimeSpan.Zero);
-    }
-
-    private static DateTimeOffset? ToEndOfDay(DateTime? value)
-    {
-        return value is null
-            ? null
-            : new DateTimeOffset(value.Value.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
     }
 
     private static string FormatMetric(DashboardMetricDto metric)
@@ -262,5 +255,10 @@
         return duration.TotalHours >= 1
             ? $"{(int)duration.TotalHours}h {duration.Minutes}m"
             : $"{duration.Minutes}m {duration.Seconds}s";
+    }
+
+    private string FormatTimestamp(DateTimeOffset timestamp)
+    {
+        return TimeZoneInfo.ConvertTime(timestamp, organizationTimeZone).ToString("g", CultureInfo.CurrentCulture);
     }
 }

@@ -7,7 +7,7 @@
 - [x] Slice 51: Maintenance UI.
 - [x] Slice 52: Vehicle maintenance availability indicators.
 - [x] Slice 53: Idle/offline/driver/maintenance CSV exports.
-- [ ] Slice 54: Organization timezone report behavior.
+- [x] Slice 54: Organization timezone report behavior.
 - [ ] Slice 55: Phase 5 verification and docs.
 
 ## Phase Exit Criteria
@@ -18,4 +18,4 @@
 - [x] Completed maintenance advances the relevant interval.
 - [x] Vehicles under maintenance are visible in dispatch views.
 - [x] Reports and exports enforce organization and vehicle-group permissions.
-- [ ] Build and relevant tests pass.
+- [x] Build and relevant tests pass.
