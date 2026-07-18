@@ -52,6 +52,18 @@
             <a class="secondary-button export-link"
                href="@VehicleActivityExportUrl"
                data-testid="reports-vehicle-activity-export-csv">Vehicle Activity CSV</a>
+            <a class="secondary-button export-link"
+               href="@IdleVehiclesExportUrl"
+               data-testid="reports-idle-vehicles-export-csv">Idle Vehicles CSV</a>
+            <a class="secondary-button export-link"
+               href="@OfflineVehiclesExportUrl"
+               data-testid="reports-offline-vehicles-export-csv">Offline Vehicles CSV</a>
+            <a class="secondary-button export-link"
+               href="@DriverActivityExportUrl"
+               data-testid="reports-driver-activity-export-csv">Driver Activity CSV</a>
+            <a class="secondary-button export-link"
+               href="@MaintenanceExportUrl"
+               data-testid="reports-maintenance-export-csv">Maintenance CSV</a>
         </div>
 
         <div class="report-summary" data-testid="vehicle-activity-summary">
@@ -141,20 +153,15 @@
     private double TotalDurationSeconds => rows.Sum(row => row.DurationSeconds);
 
     private string VehicleActivityExportUrl
-    {
-        get
-        {
-            var parameters = new List<(string Name, string Value)>();
-            AddQueryParameter(parameters, "vehicleGroupId", vehicleGroupIdText);
-            AddQueryParameter(parameters, "from", ToStartOfDay(fromDate)?.ToString("O", CultureInfo.InvariantCulture));
-            AddQueryParameter(parameters, "to", ToEndOfDay(toDate)?.ToString("O", CultureInfo.InvariantCulture));
-            AddQueryParameter(parameters, "limit", "500");
+        => BuildExportUrl("/api/reports/vehicle-activity.csv");
 
-            return "/api/reports/vehicle-activity.csv?"
-                + string.Join("&", parameters.Select(parameter =>
-                    $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"));
-        }
-    }
+    private string IdleVehiclesExportUrl => BuildExportUrl("/api/reports/idle-vehicles.csv");
+
+    private string OfflineVehiclesExportUrl => BuildExportUrl("/api/reports/offline-vehicles.csv");
+
+    private string DriverActivityExportUrl => BuildExportUrl("/api/reports/driver-activity.csv");
+
+    private string MaintenanceExportUrl => BuildExportUrl("/api/reports/maintenance.csv");
 
     protected override async Task OnInitializedAsync()
     {
@@ -224,6 +231,18 @@
         {
             parameters.Add((name, value));
         }
+    }
+
+    private string BuildExportUrl(string path)
+    {
+        var parameters = new List<(string Name, string Value)>();
+        AddQueryParameter(parameters, "vehicleGroupId", vehicleGroupIdText);
+        AddQueryParameter(parameters, "from", ToStartOfDay(fromDate)?.ToString("O", CultureInfo.InvariantCulture));
+        AddQueryParameter(parameters, "to", ToEndOfDay(toDate)?.ToString("O", CultureInfo.InvariantCulture));
+        AddQueryParameter(parameters, "limit", "500");
+
+        return $"{path}?{string.Join("&", parameters.Select(parameter =>
+            $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"))}";
     }
 
     private static string FormatTripCounts(VehicleActivityReportRow row)

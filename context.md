@@ -177,8 +177,11 @@
 - Slice 52 maintenance availability indicators mark active vehicles with due scheduled maintenance records as under maintenance in vehicle registry and live tracking read models.
 - `/vehicles` and `/live` show maintenance badges for under-maintenance vehicles; `/live` also includes maintenance in the summary and selected detail availability text.
 - Dashboard maintenance summary unavailable vehicle count now uses distinct vehicles with due scheduled maintenance records.
+- Slice 53 adds focused CSV exports for idle vehicles, offline vehicles, active driver activity, and maintenance records under `/api/reports`.
+- Idle/offline/driver exports reuse authorized vehicle activity report rows; maintenance CSV export reuses authorized maintenance record service rows.
+- `/reports` links to the full vehicle activity export and the new focused exports for the selected group/date filters.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 targets are maintenance/report exports and automatic maintenance due generation.
+- Next Phase 5 targets are organization timezone report behavior and automatic maintenance due generation.
 
 ## Open Decisions
 

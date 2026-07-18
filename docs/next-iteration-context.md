@@ -235,6 +235,10 @@
 - Slice 52 maintenance availability indicators are implemented.
 - Active vehicles with due scheduled maintenance records are marked under maintenance in `VehicleDto`, live tracking list/detail DTOs, `/vehicles`, and `/live`.
 - Dashboard maintenance summary now reports unavailable vehicle count from due scheduled maintenance records.
+- Slice 53 Phase 5 CSV exports are implemented.
+- `/api/reports/idle-vehicles.csv`, `/api/reports/offline-vehicles.csv`, and `/api/reports/driver-activity.csv` reuse authorized vehicle activity report rows.
+- `/api/reports/maintenance.csv` reuses authorized maintenance record service rows and supports optional vehicle-group, status, schedule-window, and limit filters.
+- `/reports` links to vehicle activity, idle vehicle, offline vehicle, driver activity, and maintenance CSV exports.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -243,7 +247,7 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Later: maintenance exports and automatic maintenance due generation.
+1. Later: organization timezone report behavior and automatic maintenance due generation.
 
 ## Phase 1 Non-Goals
 

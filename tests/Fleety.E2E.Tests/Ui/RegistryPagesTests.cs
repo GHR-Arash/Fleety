@@ -216,6 +216,14 @@ public sealed class RegistryPagesTests
         Assert.Contains(">Reset</button>", html);
         Assert.Contains("data-testid=\"reports-vehicle-activity-export-csv\"", html);
         Assert.Contains("/api/reports/vehicle-activity.csv?limit=500", html);
+        Assert.Contains("data-testid=\"reports-idle-vehicles-export-csv\"", html);
+        Assert.Contains("/api/reports/idle-vehicles.csv?limit=500", html);
+        Assert.Contains("data-testid=\"reports-offline-vehicles-export-csv\"", html);
+        Assert.Contains("/api/reports/offline-vehicles.csv?limit=500", html);
+        Assert.Contains("data-testid=\"reports-driver-activity-export-csv\"", html);
+        Assert.Contains("/api/reports/driver-activity.csv?limit=500", html);
+        Assert.Contains("data-testid=\"reports-maintenance-export-csv\"", html);
+        Assert.Contains("/api/reports/maintenance.csv?limit=500", html);
     }
 
     [Fact]

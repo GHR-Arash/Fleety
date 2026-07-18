@@ -51,6 +51,7 @@ builder.Services.AddScoped<TripHistoryService>();
 builder.Services.AddScoped<TripCsvExportService>();
 builder.Services.AddScoped<TripRecalculationService>();
 builder.Services.AddScoped<VehicleActivityReportService>();
+builder.Services.AddScoped<OperationalCsvExportService>();
 builder.Services.AddScoped<GeofenceService>();
 builder.Services.AddScoped<GeofenceEventHistoryService>();
 builder.Services.AddScoped<GeofenceEventCsvExportService>();

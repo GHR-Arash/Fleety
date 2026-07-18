@@ -2,8 +2,13 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Authorization;
+using Fleety.Application.Fleet;
+using Fleety.Application.Maintenance;
 using Fleety.Application.Reports;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
+using Fleety.Domain.Telemetry;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -106,8 +111,81 @@ public sealed class ReportsEndpointTests
         Assert.DoesNotContain("BLOCK", csv);
     }
 
+    [Fact]
+    public async Task FocusedVehicleExports_FilterRowsByStatusAndDriver()
+    {
+        var organizationId = OrganizationId.New();
+        var groupId = Guid.NewGuid();
+        await using var app = CreateAuthenticatedApp(new InMemoryVehicleActivityReportRepository([
+            NewRow(groupId, "IDLE", LatestVehicleStateStatuses.Idle, hasDriver: true),
+            NewRow(groupId, "OFFLINE", LatestVehicleStateStatuses.Offline, hasDriver: false),
+            NewRow(groupId, "MOVING", LatestVehicleStateStatuses.Moving, hasDriver: true)
+        ]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var idleCsv = await client.GetStringAsync("/api/reports/idle-vehicles.csv");
+        var offlineCsv = await client.GetStringAsync("/api/reports/offline-vehicles.csv");
+        var driverCsv = await client.GetStringAsync("/api/reports/driver-activity.csv");
+
+        Assert.Contains("IDLE", idleCsv);
+        Assert.DoesNotContain("OFFLINE", idleCsv);
+        Assert.Contains("OFFLINE", offlineCsv);
+        Assert.DoesNotContain("MOVING", offlineCsv);
+        Assert.Contains("IDLE", driverCsv);
+        Assert.Contains("MOVING", driverCsv);
+        Assert.DoesNotContain("OFFLINE", driverCsv);
+    }
+
+    [Fact]
+    public async Task MaintenanceExport_AppliesAuthorizedServiceFilters()
+    {
+        var organizationId = OrganizationId.New();
+        var matchingGroupId = VehicleGroupId.New();
+        var otherGroupId = VehicleGroupId.New();
+        var planId = MaintenancePlanId.New();
+        var matching = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            planId,
+            VehicleId.New(),
+            matchingGroupId,
+            new DateTimeOffset(2026, 7, 18, 8, 0, 0, TimeSpan.Zero),
+            "Matching");
+        var otherGroup = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            planId,
+            VehicleId.New(),
+            otherGroupId,
+            new DateTimeOffset(2026, 7, 18, 9, 0, 0, TimeSpan.Zero),
+            "Other group");
+        var completed = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            planId,
+            VehicleId.New(),
+            matchingGroupId,
+            new DateTimeOffset(2026, 7, 18, 10, 0, 0, TimeSpan.Zero),
+            "Finished note");
+        completed.Complete(DateTimeOffset.UtcNow, null, null, null, "Finished note");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryVehicleActivityReportRepository([]),
+            new InMemoryMaintenanceRecordRepository([matching, otherGroup, completed]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var csv = await client.GetStringAsync(
+            $"/api/reports/maintenance.csv?vehicleGroupId={matchingGroupId.Value}&status={MaintenanceRecordStatuses.Scheduled}");
+
+        Assert.Contains("Matching", csv);
+        Assert.DoesNotContain("Other group", csv);
+        Assert.DoesNotContain("Finished note", csv);
+    }
+
     private static WebApplicationFactory<Program> CreateAuthenticatedApp(
-        InMemoryVehicleActivityReportRepository repository)
+        InMemoryVehicleActivityReportRepository repository,
+        InMemoryMaintenanceRecordRepository? maintenanceRecords = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -123,7 +201,9 @@ public sealed class ReportsEndpointTests
                         _ => { });
 
                     services.RemoveAll<IVehicleActivityReportRepository>();
+                    services.RemoveAll<IMaintenanceRecordRepository>();
                     services.AddSingleton<IVehicleActivityReportRepository>(repository);
+                    services.AddSingleton<IMaintenanceRecordRepository>(maintenanceRecords ?? new InMemoryMaintenanceRecordRepository([]));
                 });
             });
     }
@@ -139,15 +219,19 @@ public sealed class ReportsEndpointTests
         }
     }
 
-    private static VehicleActivityReportRow NewRow(Guid vehicleGroupId, string plateNumber)
+    private static VehicleActivityReportRow NewRow(
+        Guid vehicleGroupId,
+        string plateNumber,
+        string status = LatestVehicleStateStatuses.Moving,
+        bool hasDriver = true)
     {
         return new VehicleActivityReportRow(
             Guid.NewGuid(),
             vehicleGroupId,
             plateNumber,
-            Guid.NewGuid(),
-            "Driver One",
-            "Moving",
+            hasDriver ? Guid.NewGuid() : null,
+            hasDriver ? "Driver One" : null,
+            status,
             new DateTimeOffset(2026, 7, 14, 10, 15, 30, TimeSpan.Zero),
             new DateTimeOffset(2026, 7, 14, 10, 15, 32, TimeSpan.Zero),
             2,
@@ -212,5 +296,32 @@ public sealed class ReportsEndpointTests
 
             return Task.FromResult<IReadOnlyCollection<VehicleActivityReportRow>>(results);
         }
+    }
+
+    private sealed class InMemoryMaintenanceRecordRepository(IEnumerable<MaintenanceRecord> maintenanceRecords)
+        : IMaintenanceRecordRepository
+    {
+        private readonly List<MaintenanceRecord> maintenanceRecords = maintenanceRecords.ToList();
+
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken)
+        {
+            this.maintenanceRecords.Add(maintenanceRecord);
+            return Task.CompletedTask;
+        }
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(maintenanceRecords.SingleOrDefault(record =>
+                record.OrganizationId == organizationId && record.Id == maintenanceRecordId));
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>(
+                maintenanceRecords.Where(record => record.OrganizationId == organizationId).ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

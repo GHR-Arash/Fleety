@@ -21,6 +21,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Maintenance UI
 - Maintenance availability indicators in vehicle and live tracking views
 - Vehicle activity CSV export
+- Idle vehicle, offline vehicle, driver activity, and maintenance CSV exports
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
 - Realtime geofence event notifications on the live tracking page
@@ -231,8 +232,16 @@ The route endpoint returns ordered stored route points with timestamp, coordinat
 Vehicle activity report endpoint:
 
 - `GET /api/reports/vehicle-activity.csv`
+- `GET /api/reports/idle-vehicles.csv`
+- `GET /api/reports/offline-vehicles.csv`
+- `GET /api/reports/driver-activity.csv`
+- `GET /api/reports/maintenance.csv`
 
 The vehicle activity export supports optional `vehicleGroupId`, `from`, `to`, and `limit` query parameters. It returns authorized active vehicles with active driver, latest status, latest telemetry timestamps, trip counts, distance, duration, and route point totals.
+
+Idle, offline, and driver activity exports support the same `vehicleGroupId`, `from`, `to`, and `limit` parameters. Idle and offline exports filter vehicle activity rows by latest status. Driver activity exports include rows with an active assigned driver.
+
+Maintenance CSV export supports optional `vehicleGroupId`, `status`, `from`, `to`, and `limit` query parameters and returns authorized maintenance records.
 
 Trip counts and route point totals include trips that overlap the selected period. `DurationSeconds` is clipped to the selected period. `DistanceMeters` uses stored route points to count route segments inside the selected period when possible. If the selected period has too few route points for a trip, the report falls back to that trip's stored full distance.
 
@@ -246,6 +255,10 @@ The page currently provides:
 - Summary cards for vehicles shown, active trips, completed trips, distance, and duration
 - Vehicle activity preview table
 - Vehicle activity CSV export
+- Idle vehicles CSV export
+- Offline vehicles CSV export
+- Driver activity CSV export
+- Maintenance CSV export
 
 The summary cards are calculated from the currently loaded preview rows and selected filters.
 
