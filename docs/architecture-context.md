@@ -119,6 +119,7 @@
 - Reports UI exists at `/reports`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `VehicleActivityReportService` for a bounded vehicle activity preview, computes summary cards from the current preview rows, and links to vehicle activity, idle vehicle, offline vehicle, driver activity, and maintenance CSV exports for the current group/date filters.
 - Dashboard UI exists at `/dashboard`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `DashboardSummaryService`, and renders fleet/trip/alert/maintenance overview panels with source drill-through links.
 - Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page for plan and record management.
+- Phase 5 dashboard, reports, and maintenance basics are complete; Phase 6 should start with hardening, observability, performance, security, backup/restore, and release-readiness work.
 - `TripRouteMap.razor` owns MapLibre JS interop lifecycle through a collocated `TripRouteMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders selected trip route GeoJSON, and marks route start/end points.
 - `LiveMap.razor` owns MapLibre JS interop lifecycle through a collocated `LiveMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders vehicle and trail GeoJSON sources/layers, and disposes map resources when the Blazor component is disposed.
 - `GeofenceEditorMap.razor` owns MapLibre JS interop lifecycle through a collocated `GeofenceEditorMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS locally, renders draft and context circle/polygon geofences, and reports map clicks back to Blazor as center coordinate updates or polygon vertex additions.
@@ -151,8 +152,8 @@
 
 ```powershell
 dotnet restore Fleety.slnx
-dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
-dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
+dotnet build Fleety.slnx --no-restore
+dotnet test Fleety.slnx --no-build
 dotnet run --project src/Fleety.Web/Fleety.Web.csproj --urls http://127.0.0.1:5128
 ```
 

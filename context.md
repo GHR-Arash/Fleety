@@ -160,7 +160,7 @@
 - Slice 44 selected alert assignment adds an active organization-user assignee lookup, authenticated `/api/alerts/{alertId}/assign`, and an assignee picker on `/alerts`.
 - Slice 45 in-app alert notifications add durable `alert_notifications`, notification creation from new unsuppressed alerts, authenticated list/mark-read APIs, and a compact notification panel on `/alerts`.
 - Slice 46 user and organization administration adds organization-scoped user management, role changes, active/inactive status, selected vehicle-group access claims, admin password reset with temporary passwords, self-service `/account` password change, `/organization` settings, related APIs, and inactive-user sign-out enforcement.
-- Slice 47 dashboard summary foundation adds authenticated `GET /api/dashboard/summary`, current organization and vehicle-group authorization, fleet/trip/alert/distance/idle/utilization/active-driver metrics, fleet status counts, source drill-through links, and maintenance placeholders for later Phase 5 slices.
+- Slice 47 dashboard summary foundation adds authenticated `GET /api/dashboard/summary`, current organization and vehicle-group authorization, fleet/trip/alert/distance/idle/utilization/active-driver metrics, fleet status counts, source drill-through links, and maintenance due/unavailable vehicle metrics.
 - Slice 48 dashboard UI adds protected `/dashboard`, primary navigation, vehicle group/date filters, dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and drill-through links sourced from `DashboardSummaryDto`.
 - Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
 - Slice 49 maintenance plan foundation adds organization-scoped maintenance plans assigned to vehicle groups, calendar/odometer/engine-hour interval triggers, EF persistence/migration, authenticated `/api/maintenance-plans` list/detail/create/update/status endpoints, and a `maintenance-plans.http` request scratch file.
@@ -185,8 +185,9 @@
 - Report CSV timestamps and `/reports`/`/dashboard` labels display in the organization default timezone. Invalid legacy timezone values fall back to UTC for read paths, while organization settings updates reject unrecognized timezone IDs.
 - Slice 55 adds automatic maintenance due generation from active plan next-due date, odometer, and engine-hour markers.
 - Due generation creates missing scheduled records for active vehicles in assigned groups, skips duplicate scheduled plan/vehicle pairs, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
+- Slice 56 closes Phase 5 verification and documentation. Phase 5 dashboard, reports, and maintenance basics are complete.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 target is verification and documentation closure.
+- Next target is Phase 6 hardening and release readiness.
 
 ## Open Decisions
 

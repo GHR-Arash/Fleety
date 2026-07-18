@@ -136,10 +136,6 @@ Deliver fleet-manager and maintenance-manager visibility beyond live operations:
 - Application tests for date boundary conversion.
 - E2E/API tests for representative report filters.
 
-### Slice 55: Phase 5 Verification And Docs
-
-**Superseded numbering:** Automatic maintenance due generation was inserted before final closure, so final verification is now Slice 56.
-
 ### Slice 55: Automatic Maintenance Due Generation
 
 **Goal:** Generate scheduled maintenance records when date, odometer, or engine-hour due markers are reached.
@@ -161,6 +157,7 @@ Deliver fleet-manager and maintenance-manager visibility beyond live operations:
 - `docs/user-manual.md`, `context.md`, `docs/architecture-context.md`, and `docs/next-iteration-context.md` reflect Phase 5.
 - Full build and test commands pass or any environment blocker is explicitly documented.
 - Runtime smoke covers `/dashboard`, `/maintenance`, and report exports.
+- Phase 5 exit criteria are marked complete and the next implementation focus moves to Phase 6 hardening and release readiness.
 
 **Verification:**
 - `dotnet build Fleety.slnx --no-restore`

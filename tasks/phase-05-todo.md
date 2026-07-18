@@ -9,11 +9,11 @@
 - [x] Slice 53: Idle/offline/driver/maintenance CSV exports.
 - [x] Slice 54: Organization timezone report behavior.
 - [x] Slice 55: Automatic maintenance due generation.
-- [ ] Slice 56: Phase 5 verification and docs.
+- [x] Slice 56: Phase 5 verification and docs.
 
 ## Phase Exit Criteria
 
-- [ ] Dashboard metrics match detailed source data.
+- [x] Dashboard metrics match detailed source data.
 - [x] Dashboard drill-through links open filtered source views.
 - [x] Maintenance due state updates from date, odometer, and engine-hour rules.
 - [x] Completed maintenance advances the relevant interval.

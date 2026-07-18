@@ -210,7 +210,7 @@
 - Signed-in users can change their own password at `/account`; administrators can edit organization name/default timezone at `/organization`.
 - User-management APIs exist under `/api/users`, `/api/roles`, `/api/account/change-password`, and `/api/organization`; inactive users are signed out on authenticated requests.
 - Slice 47 dashboard summary foundation is implemented.
-- Authenticated `GET /api/dashboard/summary` returns organization-scoped and vehicle-group-authorized fleet/trip/alert/status metrics with drill-through links. Maintenance values are placeholders until later Phase 5 slices.
+- Authenticated `GET /api/dashboard/summary` returns organization-scoped and vehicle-group-authorized fleet/trip/alert/status metrics with drill-through links and current maintenance due/unavailable vehicle counts.
 - Slice 48 dashboard UI and drill-through is implemented.
 - Protected `/dashboard` loads `DashboardSummaryService`, supports vehicle group/date filters, renders dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and uses service-provided links to source pages.
 - Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
@@ -246,15 +246,18 @@
 - Slice 55 automatic maintenance due generation is implemented.
 - `MaintenanceDueGenerationService` creates scheduled records when active maintenance plan next-due date, odometer, or engine-hour markers are reached by active vehicles in assigned groups.
 - Due generation is idempotent while a scheduled record exists for the same plan/vehicle, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
+- Slice 56 closes Phase 5 verification and documentation. Phase 5 dashboard, reports, and maintenance basics are complete.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-Phase 5 should continue with maintenance workflows:
+Phase 6 should start hardening and release readiness:
 
-1. Later: Phase 5 verification and documentation closure.
+1. Add health checks and operational visibility for web, database, ingestion, processing, live clients, and background maintenance due generation.
+2. Measure telemetry-to-map latency and live map behavior under MVP load.
+3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 
 ## Phase 1 Non-Goals
 
@@ -270,8 +273,8 @@ Phase 5 should continue with maintenance workflows:
 
 ```powershell
 dotnet restore Fleety.slnx
-dotnet build Fleety.slnx --configuration Release --no-restore -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
-dotnet test Fleety.slnx --configuration Release --no-build -p:BaseOutputPath=.artifacts\release-bin-phase01-final\
+dotnet build Fleety.slnx --no-restore
+dotnet test Fleety.slnx --no-build
 dotnet run --project src/Fleety.Web/Fleety.Web.csproj --urls http://127.0.0.1:5128
 docker compose up -d postgres
 .\scripts\ef.ps1 database update --project src\Fleety.Infrastructure\Fleety.Infrastructure.csproj --startup-project src\Fleety.Web\Fleety.Web.csproj
