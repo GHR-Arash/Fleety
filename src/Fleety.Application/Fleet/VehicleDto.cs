@@ -17,4 +17,6 @@ public sealed record VehicleDto(
     string Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? ArchivedAt);
+    DateTimeOffset? ArchivedAt,
+    bool IsUnderMaintenance = false,
+    DateTimeOffset? NextMaintenanceScheduledAt = null);

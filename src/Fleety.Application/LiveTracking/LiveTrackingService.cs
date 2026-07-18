@@ -22,7 +22,8 @@ public sealed class LiveTrackingService(
             request.VehicleGroupId,
             NormalizeStatus(request.Status),
             NormalizeSearch(request.Search),
-            NormalizeLimit(request.Limit, DefaultListLimit, MaxListLimit));
+            NormalizeLimit(request.Limit, DefaultListLimit, MaxListLimit),
+            DateTimeOffset.UtcNow);
 
         var rows = await repository.ListVehiclesAsync(query, cancellationToken);
 
@@ -122,7 +123,9 @@ public sealed class LiveTrackingService(
             row.UpdatedAt,
             row.IsStale,
             ToDriverDto(row),
-            ToDeviceDto(row));
+            ToDeviceDto(row),
+            row.IsUnderMaintenance,
+            row.NextMaintenanceScheduledAt);
 
     private static LiveVehicleDetailDto ToDetailDto(LiveVehicleReadModel row) =>
         new(
@@ -150,7 +153,9 @@ public sealed class LiveTrackingService(
             row.UpdatedAt,
             row.IsStale,
             ToDriverDto(row),
-            ToDeviceDto(row));
+            ToDeviceDto(row),
+            row.IsUnderMaintenance,
+            row.NextMaintenanceScheduledAt);
 
     private static LiveDriverSummaryDto? ToDriverDto(LiveVehicleReadModel row)
     {

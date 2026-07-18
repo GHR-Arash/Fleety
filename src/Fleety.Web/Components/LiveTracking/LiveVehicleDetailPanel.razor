@@ -5,7 +5,13 @@
         <h2>Vehicle Detail</h2>
         @if (Vehicle is not null)
         {
-            <span class="status-pill @LiveTrackingUiFormat.StatusClass(Vehicle.Status)">@Vehicle.Status</span>
+            <div class="row-actions">
+                @if (Vehicle.IsUnderMaintenance)
+                {
+                    <span class="status-pill status-maintenance">Maintenance</span>
+                }
+                <span class="status-pill @LiveTrackingUiFormat.StatusClass(Vehicle.Status)">@Vehicle.Status</span>
+            </div>
         }
     </div>
 
@@ -51,6 +57,10 @@
             <div>
                 <span>Ignition</span>
                 <strong>@(Vehicle.IgnitionOn is null ? "-" : Vehicle.IgnitionOn.Value ? "On" : "Off")</strong>
+            </div>
+            <div>
+                <span>Availability</span>
+                <strong>@LiveTrackingUiFormat.MaintenanceAvailability(Vehicle)</strong>
             </div>
         </div>
 

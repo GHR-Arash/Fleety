@@ -19,6 +19,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Maintenance plan APIs
 - Maintenance record APIs
 - Maintenance UI
+- Maintenance availability indicators in vehicle and live tracking views
 - Vehicle activity CSV export
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
@@ -270,7 +271,7 @@ Optional filters:
 - `from`
 - `to`
 
-The response includes fleet metrics, status counts, trip summary, alert summary, maintenance due count, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
+The response includes fleet metrics, status counts, trip summary, alert summary, maintenance due count, unavailable maintenance vehicle count, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
 
 ## Maintenance Plans
 
@@ -308,6 +309,8 @@ Maintenance record endpoints require a signed-in user:
 - `POST /api/maintenance-records/{maintenanceRecordId}/cancel`
 
 Maintenance records schedule work against an active vehicle and an active maintenance plan assigned to that vehicle's group. Records can be scheduled, completed, or cancelled.
+
+Scheduled records due now or earlier mark the vehicle as under maintenance until the record is completed or cancelled. The `/vehicles` and `/live` pages show a maintenance badge for those vehicles.
 
 Completion captures service timestamp, optional odometer meters, optional engine hours, optional cost, and notes. Completing a record advances the linked maintenance plan's next-due date, odometer, and engine-hour markers when the plan has matching intervals and the completion includes matching readings.
 
@@ -472,6 +475,7 @@ The page shows:
 - Search, status, and vehicle group filters
 - Vehicle list
 - Selected vehicle detail
+- Maintenance availability badges for vehicles with due scheduled maintenance
 - Recent telemetry trail
 - Recent geofence event feed for events received during the current live session
 - A MapLibre map panel with status-styled vehicle markers
@@ -503,4 +507,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance exports, automatic maintenance due generation, and vehicle unavailable workflows
+- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance exports, and automatic maintenance due generation

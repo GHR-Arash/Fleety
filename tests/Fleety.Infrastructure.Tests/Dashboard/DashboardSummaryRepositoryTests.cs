@@ -97,6 +97,7 @@ public sealed class DashboardSummaryRepositoryTests
         Assert.Equal(1, result.Alerts.OpenAlerts);
         Assert.Equal(1, result.Alerts.EscalatedAlerts);
         Assert.Equal(1, result.Maintenance.DueCount);
+        Assert.Equal(1, result.Maintenance.UnavailableVehicleCount);
         Assert.Contains(result.FleetStatus, status => status.Status == LatestVehicleStateStatuses.Moving && status.Count == 1);
         Assert.Contains(result.FleetStatus, status => status.Status == LatestVehicleStateStatuses.Idle && status.Count == 1);
     }

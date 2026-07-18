@@ -37,7 +37,9 @@ public sealed record LiveVehicleSummaryDto(
     DateTimeOffset? UpdatedAt,
     bool IsStale,
     LiveDriverSummaryDto? Driver,
-    LiveDeviceSummaryDto? Device);
+    LiveDeviceSummaryDto? Device,
+    bool IsUnderMaintenance = false,
+    DateTimeOffset? NextMaintenanceScheduledAt = null);
 
 public sealed record LiveVehicleDetailDto(
     Guid VehicleId,
@@ -64,7 +66,9 @@ public sealed record LiveVehicleDetailDto(
     DateTimeOffset? UpdatedAt,
     bool IsStale,
     LiveDriverSummaryDto? Driver,
-    LiveDeviceSummaryDto? Device);
+    LiveDeviceSummaryDto? Device,
+    bool IsUnderMaintenance = false,
+    DateTimeOffset? NextMaintenanceScheduledAt = null);
 
 public sealed record LiveVehicleTrailPointDto(
     Guid TelemetryRecordId,

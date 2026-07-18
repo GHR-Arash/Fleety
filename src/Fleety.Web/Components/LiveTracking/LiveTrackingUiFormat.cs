@@ -40,4 +40,9 @@ public static class LiveTrackingUiFormat
         var device = vehicle.Device?.ExternalDeviceId ?? "No device";
         return $"{driver} - {device}";
     }
+
+    public static string MaintenanceAvailability(LiveVehicleDetailDto vehicle) =>
+        vehicle.NextMaintenanceScheduledAt is null
+            ? "Available"
+            : $"Unavailable since {vehicle.NextMaintenanceScheduledAt.Value.ToLocalTime():yyyy-MM-dd HH:mm}";
 }

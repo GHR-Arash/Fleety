@@ -131,6 +131,10 @@
                                 <p>@VehicleSummary(vehicle)</p>
                             </div>
                             <div class="row-actions">
+                                @if (vehicle.IsUnderMaintenance)
+                                {
+                                    <span class="status-pill status-maintenance">Maintenance</span>
+                                }
                                 <span class="status-pill">@vehicle.Status</span>
                                 <button class="secondary-button" type="button" @onclick="() => EditVehicle(vehicle)">Edit</button>
                                 <button class="danger-button" type="button" @onclick="() => ArchiveVehicleAsync(vehicle.Id)">Archive</button>
@@ -282,7 +286,10 @@
     {
         var name = string.Join(" ", new[] { vehicle.Manufacturer, vehicle.Model }.Where(value => !string.IsNullOrWhiteSpace(value)));
         var groupName = groups.FirstOrDefault(group => group.Id == vehicle.VehicleGroupId)?.Name ?? "Unassigned group";
-        return string.IsNullOrWhiteSpace(name) ? groupName : $"{name} - {groupName}";
+        var summary = string.IsNullOrWhiteSpace(name) ? groupName : $"{name} - {groupName}";
+        return vehicle.NextMaintenanceScheduledAt is null
+            ? summary
+            : $"{summary} - Maintenance since {vehicle.NextMaintenanceScheduledAt.Value.ToLocalTime():yyyy-MM-dd HH:mm}";
     }
 
     private sealed class VehicleForm

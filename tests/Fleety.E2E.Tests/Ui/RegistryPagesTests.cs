@@ -137,6 +137,8 @@ public sealed class RegistryPagesTests
         Assert.Contains("Recent geofence events", html);
         Assert.Contains("No geofence events received in this session.", html);
         Assert.Contains("Vehicle Detail", html);
+        Assert.Contains("Maintenance", html);
+        Assert.Contains("Unavailable since", html);
     }
 
     [Fact]
@@ -721,7 +723,9 @@ public sealed class RegistryPagesTests
                     "Jane Driver",
                     deviceId,
                     "device-100",
-                    "http-json"),
+                    "http-json",
+                    true,
+                    now.AddHours(-1)),
                 new LiveVehicleReadModel(
                     Guid.NewGuid(),
                     organizationId,

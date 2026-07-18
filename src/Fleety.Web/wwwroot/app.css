@@ -459,6 +459,11 @@ textarea.input {
     background: #f7ebce;
 }
 
+.status-maintenance {
+    color: #92400e;
+    background: #fef3c7;
+}
+
 .secret-panel {
     display: grid;
     gap: 8px;

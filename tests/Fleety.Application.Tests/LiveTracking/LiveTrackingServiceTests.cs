@@ -78,12 +78,37 @@ public sealed class LiveTrackingServiceTests
         Assert.Equal(500, repository.LastTrailQuery?.Limit);
     }
 
+    [Fact]
+    public async Task GetVehicleAsync_MapsMaintenanceAvailability()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = Guid.NewGuid();
+        var scheduledAt = DateTimeOffset.UtcNow.AddHours(-1);
+        var repository = new InMemoryLiveTrackingRepository([
+            NewVehicleRow(
+                organizationId.Value,
+                Guid.NewGuid(),
+                VehicleId: vehicleId,
+                IsUnderMaintenance: true,
+                NextMaintenanceScheduledAt: scheduledAt)
+        ]);
+        var service = new LiveTrackingService(new TestOrganizationContext(organizationId), repository);
+
+        var result = await service.GetVehicleAsync(vehicleId);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.IsUnderMaintenance);
+        Assert.Equal(scheduledAt, result.Value.NextMaintenanceScheduledAt);
+    }
+
     private static LiveVehicleReadModel NewVehicleRow(
         Guid OrganizationId,
         Guid VehicleGroupId,
         Guid? VehicleId = null,
         string PlateNumber = "ABC-123",
-        string? LatestStatus = LatestVehicleStateStatuses.Moving)
+        string? LatestStatus = LatestVehicleStateStatuses.Moving,
+        bool IsUnderMaintenance = false,
+        DateTimeOffset? NextMaintenanceScheduledAt = null)
     {
         return new LiveVehicleReadModel(
             VehicleId ?? Guid.NewGuid(),
@@ -113,7 +138,9 @@ public sealed class LiveTrackingServiceTests
             DriverDisplayName: "Driver One",
             DeviceId: Guid.NewGuid(),
             DeviceExternalDeviceId: "tracker-001",
-            DeviceProtocol: "HttpJson");
+            DeviceProtocol: "HttpJson",
+            IsUnderMaintenance: IsUnderMaintenance,
+            NextMaintenanceScheduledAt: NextMaintenanceScheduledAt);
     }
 
     private sealed class TestOrganizationContext(

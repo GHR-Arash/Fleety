@@ -174,8 +174,11 @@
 - `maintenance-records.http` documents local request examples.
 - Slice 51 maintenance UI adds protected `/maintenance`, primary navigation, plan and record summary counts, vehicle-group/status filters, plan create/edit/status/archive controls, record scheduling, and scheduled-record complete/cancel controls.
 - `/maintenance` calls maintenance, vehicle group, and vehicle application services directly and shows intervals, next-due markers, assigned groups, record readings, costs, notes, and lifecycle status.
+- Slice 52 maintenance availability indicators mark active vehicles with due scheduled maintenance records as under maintenance in vehicle registry and live tracking read models.
+- `/vehicles` and `/live` show maintenance badges for under-maintenance vehicles; `/live` also includes maintenance in the summary and selected detail availability text.
+- Dashboard maintenance summary unavailable vehicle count now uses distinct vehicles with due scheduled maintenance records.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 targets are maintenance exports, vehicle unavailable workflows, and automatic maintenance due generation.
+- Next Phase 5 targets are maintenance/report exports and automatic maintenance due generation.
 
 ## Open Decisions
 

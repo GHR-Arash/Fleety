@@ -9,6 +9,10 @@
             <strong>@Count(status)</strong>
         </div>
     }
+    <div class="live-summary-item status-maintenance">
+        <span>Maintenance</span>
+        <strong>@Vehicles.Count(vehicle => vehicle.IsUnderMaintenance)</strong>
+    </div>
 </section>
 
 @code {

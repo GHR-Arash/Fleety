@@ -5,7 +5,8 @@ public sealed record LiveVehicleQuery(
     Guid? VehicleGroupId,
     string? Status,
     string? Search,
-    int Limit);
+    int Limit,
+    DateTimeOffset EvaluatedAt);
 
 public sealed record LiveVehicleTrailQuery(
     Guid OrganizationId,
@@ -41,4 +42,6 @@ public sealed record LiveVehicleReadModel(
     string? DriverDisplayName,
     Guid? DeviceId,
     string? DeviceExternalDeviceId,
-    string? DeviceProtocol);
+    string? DeviceProtocol,
+    bool IsUnderMaintenance = false,
+    DateTimeOffset? NextMaintenanceScheduledAt = null);

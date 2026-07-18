@@ -1,7 +1,9 @@
 using Fleety.Application.Authorization;
 using Fleety.Application.Fleet;
+using Fleety.Application.Maintenance;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 
 namespace Fleety.Application.Tests.Fleet;
 
@@ -16,7 +18,8 @@ public sealed class VehicleServiceTests
         var service = new VehicleService(
             new TestOrganizationContext(organizationId),
             vehicleRepository,
-            new InMemoryVehicleGroupRepository([group]));
+            new InMemoryVehicleGroupRepository([group]),
+            new InMemoryMaintenanceRecordRepository([]));
 
         var result = await service.CreateAsync(new(
             group.Id.Value,
@@ -52,7 +55,8 @@ public sealed class VehicleServiceTests
         var service = new VehicleService(
             new TestOrganizationContext(organizationId),
             vehicleRepository,
-            new InMemoryVehicleGroupRepository([group]));
+            new InMemoryVehicleGroupRepository([group]),
+            new InMemoryMaintenanceRecordRepository([]));
 
         var result = await service.CreateAsync(new(
             group.Id.Value,
@@ -85,12 +89,90 @@ public sealed class VehicleServiceTests
         var service = new VehicleService(
             new TestOrganizationContext(organizationId),
             repository,
-            new InMemoryVehicleGroupRepository([group]));
+            new InMemoryVehicleGroupRepository([group]),
+            new InMemoryMaintenanceRecordRepository([]));
 
         var vehicles = await service.ListActiveAsync();
 
         var vehicle = Assert.Single(vehicles);
         Assert.Equal("ACTIVE", vehicle.PlateNumber);
+    }
+
+    [Fact]
+    public async Task ListActiveAsync_MarksVehiclesWithDueScheduledMaintenanceUnavailable()
+    {
+        var organizationId = OrganizationId.New();
+        var group = new VehicleGroup(VehicleGroupId.New(), organizationId, "North");
+        var unavailableVehicle = new Vehicle(VehicleId.New(), organizationId, group.Id, "SERVICE");
+        var availableVehicle = new Vehicle(VehicleId.New(), organizationId, group.Id, "READY");
+        var plan = new MaintenancePlan(
+            MaintenancePlanId.New(),
+            organizationId,
+            "Oil service",
+            null,
+            180,
+            null,
+            null,
+            [group.Id]);
+        var dueRecord = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            plan.Id,
+            unavailableVehicle.Id,
+            group.Id,
+            DateTimeOffset.UtcNow.AddMinutes(-15),
+            null);
+        var repository = new InMemoryVehicleRepository();
+        repository.Vehicles.AddRange([unavailableVehicle, availableVehicle]);
+        var service = new VehicleService(
+            new TestOrganizationContext(organizationId),
+            repository,
+            new InMemoryVehicleGroupRepository([group]),
+            new InMemoryMaintenanceRecordRepository([dueRecord]));
+
+        var vehicles = await service.ListActiveAsync();
+
+        Assert.True(vehicles.Single(vehicle => vehicle.PlateNumber == "SERVICE").IsUnderMaintenance);
+        Assert.NotNull(vehicles.Single(vehicle => vehicle.PlateNumber == "SERVICE").NextMaintenanceScheduledAt);
+        Assert.False(vehicles.Single(vehicle => vehicle.PlateNumber == "READY").IsUnderMaintenance);
+    }
+
+    [Fact]
+    public async Task ListActiveAsync_DoesNotExposeMaintenanceAvailabilityForRestrictedGroups()
+    {
+        var organizationId = OrganizationId.New();
+        var allowedGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Allowed");
+        var blockedGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Blocked");
+        var blockedVehicle = new Vehicle(VehicleId.New(), organizationId, blockedGroup.Id, "BLOCKED");
+        var plan = new MaintenancePlan(
+            MaintenancePlanId.New(),
+            organizationId,
+            "Oil service",
+            null,
+            180,
+            null,
+            null,
+            [blockedGroup.Id]);
+        var dueRecord = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            plan.Id,
+            blockedVehicle.Id,
+            blockedGroup.Id,
+            DateTimeOffset.UtcNow.AddMinutes(-15),
+            null);
+        var repository = new InMemoryVehicleRepository();
+        repository.Vehicles.Add(blockedVehicle);
+        var service = new VehicleService(
+            new TestOrganizationContext(organizationId, [allowedGroup.Id.Value]),
+            repository,
+            new InMemoryVehicleGroupRepository([allowedGroup, blockedGroup]),
+            new InMemoryMaintenanceRecordRepository([dueRecord]));
+
+        var vehicle = Assert.Single(await service.ListActiveAsync());
+
+        Assert.False(vehicle.IsUnderMaintenance);
+        Assert.Null(vehicle.NextMaintenanceScheduledAt);
     }
 
     [Fact]
@@ -101,7 +183,8 @@ public sealed class VehicleServiceTests
         var service = new VehicleService(
             new TestOrganizationContext(organizationId),
             new InMemoryVehicleRepository(),
-            new InMemoryVehicleGroupRepository([otherGroup]));
+            new InMemoryVehicleGroupRepository([otherGroup]),
+            new InMemoryMaintenanceRecordRepository([]));
 
         var result = await service.CreateAsync(new(
             otherGroup.Id.Value,
@@ -120,7 +203,10 @@ public sealed class VehicleServiceTests
         Assert.Equal("validation_error", result.Error?.Code);
     }
 
-    private sealed class TestOrganizationContext(OrganizationId organizationId) : ICurrentOrganizationContext
+    private sealed class TestOrganizationContext(
+        OrganizationId organizationId,
+        IReadOnlyCollection<Guid>? vehicleGroupIds = null)
+        : ICurrentOrganizationContext
     {
         public OrganizationId OrganizationId { get; } = organizationId;
 
@@ -128,7 +214,7 @@ public sealed class VehicleServiceTests
 
         public IReadOnlyCollection<string> Roles { get; } = [];
 
-        public IReadOnlyCollection<Guid> VehicleGroupIds { get; } = [];
+        public IReadOnlyCollection<Guid> VehicleGroupIds { get; } = vehicleGroupIds ?? [];
     }
 
     private sealed class InMemoryVehicleRepository : IVehicleRepository
@@ -212,6 +298,30 @@ public sealed class VehicleServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyCollection<VehicleGroup>>(
                 groups.Where(group => group.OrganizationId == organizationId).ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryMaintenanceRecordRepository(IEnumerable<MaintenanceRecord> records)
+        : IMaintenanceRecordRepository
+    {
+        private readonly List<MaintenanceRecord> records = records.ToList();
+
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(records.SingleOrDefault(record =>
+                record.OrganizationId == organizationId && record.Id == maintenanceRecordId));
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>(
+                records.Where(record => record.OrganizationId == organizationId).ToArray());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }

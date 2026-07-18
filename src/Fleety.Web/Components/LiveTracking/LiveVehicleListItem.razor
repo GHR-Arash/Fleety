@@ -7,6 +7,10 @@
         <small>@LiveTrackingUiFormat.DriverDeviceSummary(Vehicle)</small>
     </span>
     <span class="live-vehicle-meta">
+        @if (Vehicle.IsUnderMaintenance)
+        {
+            <span class="status-pill status-maintenance">Maintenance</span>
+        }
         <span class="status-pill @LiveTrackingUiFormat.StatusClass(Vehicle.Status)">@Vehicle.Status</span>
         <small>@LiveTrackingUiFormat.LastUpdate(Vehicle.DeviceTimestamp)</small>
     </span>

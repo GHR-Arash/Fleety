@@ -1,6 +1,7 @@
 using Fleety.Application.LiveTracking;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Fleety.Domain.Telemetry;
 using Fleety.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ public sealed class LiveTrackingRepository(FleetyDbContext dbContext) : ILiveTra
         LiveVehicleQuery query,
         CancellationToken cancellationToken)
     {
-        var rows = (await BaseVehicleQuery(query.OrganizationId)
+        var rows = (await BaseVehicleQuery(query.OrganizationId, query.EvaluatedAt)
             .ToArrayAsync(cancellationToken))
             .AsEnumerable();
 
@@ -49,7 +50,7 @@ public sealed class LiveTrackingRepository(FleetyDbContext dbContext) : ILiveTra
         Guid vehicleId,
         CancellationToken cancellationToken)
     {
-        var rows = await BaseVehicleQuery(organizationId).ToArrayAsync(cancellationToken);
+        var rows = await BaseVehicleQuery(organizationId, DateTimeOffset.UtcNow).ToArrayAsync(cancellationToken);
         return rows.SingleOrDefault(row => row.VehicleId == vehicleId);
     }
 
@@ -86,7 +87,7 @@ public sealed class LiveTrackingRepository(FleetyDbContext dbContext) : ILiveTra
             .ToArrayAsync(cancellationToken);
     }
 
-    private IQueryable<LiveVehicleReadModel> BaseVehicleQuery(Guid organizationIdValue)
+    private IQueryable<LiveVehicleReadModel> BaseVehicleQuery(Guid organizationIdValue, DateTimeOffset evaluatedAt)
     {
         var organizationId = new OrganizationId(organizationIdValue);
 
@@ -119,6 +120,15 @@ public sealed class LiveTrackingRepository(FleetyDbContext dbContext) : ILiveTra
                 equals new { device.OrganizationId, TrackingDeviceId = device.Id }
                 into devices
             from device in devices.DefaultIfEmpty()
+            let nextMaintenanceScheduledAt = dbContext.MaintenanceRecords
+                .Where(record =>
+                    record.OrganizationId == vehicle.OrganizationId
+                    && record.VehicleId == vehicle.Id
+                    && record.Status == MaintenanceRecordStatuses.Scheduled
+                    && record.ScheduledAt <= evaluatedAt)
+                .OrderBy(record => record.ScheduledAt)
+                .Select(record => (DateTimeOffset?)record.ScheduledAt)
+                .FirstOrDefault()
             orderby vehicle.PlateNumber
             select new LiveVehicleReadModel(
                 vehicle.Id.Value,
@@ -148,6 +158,8 @@ public sealed class LiveTrackingRepository(FleetyDbContext dbContext) : ILiveTra
                 driver == null ? null : driver.DisplayName,
                 device == null ? null : device.Id.Value,
                 device == null ? null : device.ExternalDeviceId,
-                device == null ? null : device.Protocol);
+                device == null ? null : device.Protocol,
+                nextMaintenanceScheduledAt != null,
+                nextMaintenanceScheduledAt);
     }
 }

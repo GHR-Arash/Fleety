@@ -232,6 +232,9 @@
 - Protected `/maintenance` loads vehicle groups, active vehicles, maintenance plans, and maintenance records through application services.
 - The maintenance page shows summary counts, vehicle-group/status filters, plan create/edit/status/archive controls, record scheduling, and scheduled-record complete/cancel actions.
 - Plan rows show intervals, next-due markers, assigned groups, and status. Record rows show vehicle, plan, stored vehicle group, schedule/completion dates, readings, cost, notes, and status.
+- Slice 52 maintenance availability indicators are implemented.
+- Active vehicles with due scheduled maintenance records are marked under maintenance in `VehicleDto`, live tracking list/detail DTOs, `/vehicles`, and `/live`.
+- Dashboard maintenance summary now reports unavailable vehicle count from due scheduled maintenance records.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -240,7 +243,7 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Later: maintenance exports, vehicle unavailable workflows, and automatic due generation.
+1. Later: maintenance exports and automatic maintenance due generation.
 
 ## Phase 1 Non-Goals
 

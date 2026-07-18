@@ -84,7 +84,7 @@
 - Vehicle activity `DurationSeconds` is clipped to the requested period; `DistanceMeters` uses stored trip route points for in-window route segments when a period filter is supplied, and falls back to stored full-trip distance when route data inside the period is too sparse.
 - Dashboard summary is exposed at authenticated `GET /api/dashboard/summary` through `DashboardSummaryService` and `IDashboardSummaryRepository`.
 - `DashboardSummaryService` enforces current organization and vehicle-group authorization before querying fleet/trip/alert/status metrics.
-- `DashboardSummaryRepository` computes dashboard metrics directly from EF source tables for now; maintenance due count uses scheduled maintenance records due at the evaluated time.
+- `DashboardSummaryRepository` computes dashboard metrics directly from EF source tables for now; maintenance due count and unavailable vehicle count use scheduled maintenance records due at the evaluated time.
 - Dashboard UI exists at protected `/dashboard`; it calls `DashboardSummaryService` directly, supports vehicle group/date filters, renders summary cards and panels, and follows source drill-through links from `DashboardSummaryDto`.
 - Maintenance plan foundation is implemented in `Fleety.Domain.Maintenance`, `Fleety.Application.Maintenance`, and `Fleety.Infrastructure.Maintenance`.
 - Maintenance plans are organization-owned, assigned to one or more vehicle groups, and persisted in `fleety.maintenance_plans` plus `fleety.maintenance_plan_vehicle_group_assignments`.
@@ -98,6 +98,7 @@
 - Completing a maintenance record stores service timestamp, optional odometer, optional engine hours, optional cost, notes, and advances the linked plan next-due markers from configured intervals.
 - Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page that calls `MaintenancePlanService`, `MaintenanceRecordService`, `VehicleGroupService`, and `VehicleService` directly.
 - `/maintenance` supports plan create/edit/status/archive, record scheduling, scheduled-record completion/cancellation, vehicle-group/status filters, and next-due/readings display.
+- Due scheduled maintenance records mark vehicles as under maintenance in vehicle registry and live tracking read models until the record is completed or cancelled.
 - Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
 - Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
 - Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.
@@ -107,6 +108,7 @@
 - SignalR subscriptions support organization, vehicle group, and vehicle groups; restricted users are narrowed to vehicle-group claim access.
 - Asset registry UI pages exist at `/vehicles`, `/drivers`, `/devices`, and `/assignments`; they are protected Blazor interactive server pages that call application services directly.
 - Live tracking UI exists at `/live`; it is a protected Blazor interactive server page that calls `LiveTrackingService` and `VehicleGroupService` directly, applies in-memory filters, renders a status summary/list/detail/trail layout, and hosts a MapLibre map component.
+- `/live` shows maintenance availability badges in the fleet summary, vehicle list, and selected vehicle detail when a vehicle has due scheduled maintenance.
 - Trip history UI exists at `/trips`; it is a protected Blazor interactive server page that calls `TripHistoryService` plus registry services for filter options, renders filters/list/detail metrics, shows stored route points in a table, hosts a trip route map component, and links to trip CSV export for the current filters.
 - Reports UI exists at `/reports`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `VehicleActivityReportService` for a bounded vehicle activity preview, computes summary cards from the current preview rows, and links to vehicle activity CSV export for the current group/date filters.
 - Dashboard UI exists at `/dashboard`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `DashboardSummaryService`, and renders fleet/trip/alert/maintenance overview panels with source drill-through links.

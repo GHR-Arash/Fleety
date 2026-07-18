@@ -5,8 +5,10 @@ using System.Text.Encodings.Web;
 using Fleety.Application.Auditing;
 using Fleety.Application.Authorization;
 using Fleety.Application.Fleet;
+using Fleety.Application.Maintenance;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -168,9 +170,11 @@ public sealed class VehiclesEndpointTests
 
                     services.RemoveAll<IVehicleRepository>();
                     services.RemoveAll<IVehicleGroupRepository>();
+                    services.RemoveAll<IMaintenanceRecordRepository>();
                     services.RemoveAll<IAuditWriter>();
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
+                    services.AddSingleton<IMaintenanceRecordRepository>(new InMemoryMaintenanceRecordRepository());
                     services.AddSingleton(auditWriter ?? NullAuditWriter.Instance);
                 });
             });
@@ -313,6 +317,25 @@ public sealed class VehiclesEndpointTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyCollection<VehicleGroup>>(
                 groups.Where(group => group.OrganizationId == organizationId).ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryMaintenanceRecordRepository : IMaintenanceRecordRepository
+    {
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<MaintenanceRecord?>(null);
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>([]);
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
