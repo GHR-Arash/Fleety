@@ -187,8 +187,9 @@
 - Due generation creates missing scheduled records for active vehicles in assigned groups, skips duplicate scheduled plan/vehicle pairs, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
 - Slice 56 closes Phase 5 verification and documentation. Phase 5 dashboard, reports, and maintenance basics are complete.
 - Slice 57 prepares `v0.1.0-alpha.1` as an internal alpha release. PostgreSQL starts, migrations apply, build passes with 0 warnings, full tests pass 545/545, and authenticated smoke passes for `/dashboard`, `/maintenance`, `/reports`, vehicle activity CSV, and maintenance CSV.
+- Slice 58 adds anonymous operational health endpoints: `/health/live` reports web-process liveness, and `/health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe` with `200` healthy and `503` unhealthy responses.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next target after the alpha tag is Phase 6 hardening and release readiness.
+- Next Phase 6 target is telemetry-to-map latency measurement and deeper operational visibility.
 
 ## Open Decisions
 

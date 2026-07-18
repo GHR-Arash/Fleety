@@ -20,6 +20,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Maintenance record APIs
 - Maintenance UI
 - Maintenance availability indicators in vehicle and live tracking views
+- Operational liveness and readiness endpoints
 - Vehicle activity CSV export
 - Idle vehicle, offline vehicle, driver activity, and maintenance CSV exports
 - Geofence management UI and APIs
@@ -55,6 +56,15 @@ Run the web app:
 ```powershell
 dotnet run --project src\Fleety.Web\Fleety.Web.csproj --urls http://127.0.0.1:5128
 ```
+
+## Operational Health
+
+Health endpoints do not require sign-in:
+
+- `GET /health/live`: returns `200` when the web process can respond.
+- `GET /health/ready`: returns `200` when required dependencies are ready, or `503` with check details when a required dependency fails.
+
+Readiness currently checks PostgreSQL connectivity.
 
 ## Development Sign-In
 

@@ -248,16 +248,18 @@
 - Due generation is idempotent while a scheduled record exists for the same plan/vehicle, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
 - Slice 56 closes Phase 5 verification and documentation. Phase 5 dashboard, reports, and maintenance basics are complete.
 - Slice 57 prepares `v0.1.0-alpha.1` as an internal alpha release: PostgreSQL starts, migrations apply, build passes with 0 warnings, full tests pass 545/545, and authenticated runtime smoke passes for `/dashboard`, `/maintenance`, `/reports`, vehicle activity CSV, and maintenance CSV.
+- Slice 58 health checks and operational visibility are implemented.
+- Anonymous `GET /health/live` returns web-process liveness. Anonymous `GET /health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe`, returns `200` when ready, and returns `503` with check details when readiness fails.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-After the alpha tag, Phase 6 should start hardening and release readiness:
+Phase 6 should continue hardening and release readiness:
 
-1. Add health checks and operational visibility for web, database, ingestion, processing, live clients, and background maintenance due generation.
-2. Measure telemetry-to-map latency and live map behavior under MVP load.
+1. Measure telemetry-to-map latency and live map behavior under MVP load.
+2. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
 3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 
 ## Phase 1 Non-Goals

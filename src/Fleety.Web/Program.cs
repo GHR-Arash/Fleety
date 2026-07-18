@@ -68,6 +68,7 @@ builder.Services.AddScoped<MaintenanceRecordService>();
 builder.Services.AddScoped<OrganizationUserService>();
 builder.Services.AddScoped<OrganizationSettingsService>();
 builder.Services.AddScoped<OrganizationTimeZoneService>();
+builder.Services.AddScoped<IOperationalHealthProbe, EfOperationalHealthProbe>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();
 builder.Services.AddSingleton(new VehicleStateProcessingOptions());
@@ -153,6 +154,7 @@ app.UseAuthorization();
 
 app.UseAntiforgery();
 
+app.MapOperationalHealthEndpoint();
 app.MapMeEndpoint();
 app.MapVehicleGroupsEndpoint();
 app.MapVehiclesEndpoint();

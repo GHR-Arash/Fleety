@@ -59,5 +59,5 @@
 - [ ] Phase 2: Trips and historical activity.
 - [ ] Phase 3: Geofences and operational events.
 - [ ] Phase 4: Alerts and exception workflow.
-- [ ] Phase 5: Dashboard, reports, and maintenance basics.
+- [x] Phase 5: Dashboard, reports, and maintenance basics.
 - [ ] Phase 6: Hardening and release readiness.
