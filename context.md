@@ -163,8 +163,11 @@
 - Slice 47 dashboard summary foundation adds authenticated `GET /api/dashboard/summary`, current organization and vehicle-group authorization, fleet/trip/alert/distance/idle/utilization/active-driver metrics, fleet status counts, source drill-through links, and maintenance placeholders for later Phase 5 slices.
 - Slice 48 dashboard UI adds protected `/dashboard`, primary navigation, vehicle group/date filters, dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and drill-through links sourced from `DashboardSummaryDto`.
 - Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
+- Slice 49 maintenance plan foundation adds organization-scoped maintenance plans assigned to vehicle groups, calendar/odometer/engine-hour interval triggers, EF persistence/migration, authenticated `/api/maintenance-plans` list/detail/create/update/status endpoints, and a `maintenance-plans.http` request scratch file.
+- Maintenance plan reads/writes are organization-scoped and narrowed by vehicle-group claims when present.
+- Slice 49 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and full `dotnet test Fleety.slnx --no-build` passes 503/503 tests.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 execution target is Slice 49 maintenance domain and plan APIs.
+- Next Phase 5 execution target is Slice 50 maintenance records and completion.
 
 ## Open Decisions
 

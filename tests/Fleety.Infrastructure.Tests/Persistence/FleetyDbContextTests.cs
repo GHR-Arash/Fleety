@@ -234,4 +234,29 @@ public sealed class FleetyDbContextTests
             && index.Properties.Select(property => property.Name)
                 .SequenceEqual(["TripId", "Sequence"]));
     }
+
+    [Fact]
+    public void Context_MapsMaintenancePlans()
+    {
+        var options = new DbContextOptionsBuilder<FleetyDbContext>()
+            .UseNpgsql("Host=localhost;Database=fleety;Username=fleety;Password=fleety")
+            .Options;
+
+        using var context = new FleetyDbContext(options);
+
+        var entityType = context.Model.FindEntityType("Fleety.Domain.Maintenance.MaintenancePlan");
+        var assignmentType = context.Model.FindEntityType("Fleety.Domain.Maintenance.MaintenancePlanVehicleGroupAssignment");
+
+        Assert.NotNull(entityType);
+        Assert.NotNull(entityType.FindProperty("OrganizationId"));
+        Assert.NotNull(entityType.FindProperty("IntervalOdometerMeters"));
+        Assert.NotNull(entityType.FindNavigation("VehicleGroupAssignments"));
+        Assert.Contains(entityType.GetIndexes(), index =>
+            index.Properties.Select(property => property.Name)
+                .SequenceEqual(["OrganizationId", "Status"]));
+        Assert.NotNull(assignmentType);
+        Assert.Contains(assignmentType.GetKeys(), key =>
+            key.Properties.Select(property => property.Name)
+                .SequenceEqual(["MaintenancePlanId", "VehicleGroupId"]));
+    }
 }

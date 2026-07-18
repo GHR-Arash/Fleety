@@ -86,6 +86,11 @@
 - `DashboardSummaryService` enforces current organization and vehicle-group authorization before querying fleet/trip/alert/status metrics.
 - `DashboardSummaryRepository` computes dashboard metrics directly from EF source tables for now; maintenance values are placeholders until maintenance slices add durable state.
 - Dashboard UI exists at protected `/dashboard`; it calls `DashboardSummaryService` directly, supports vehicle group/date filters, renders summary cards and panels, and follows source drill-through links from `DashboardSummaryDto`.
+- Maintenance plan foundation is implemented in `Fleety.Domain.Maintenance`, `Fleety.Application.Maintenance`, and `Fleety.Infrastructure.Maintenance`.
+- Maintenance plans are organization-owned, assigned to one or more vehicle groups, and persisted in `fleety.maintenance_plans` plus `fleety.maintenance_plan_vehicle_group_assignments`.
+- Maintenance plans support calendar interval days, odometer interval meters, and engine-hour intervals; at least one trigger is required.
+- Maintenance plan APIs are exposed at authenticated `/api/maintenance-plans` endpoints for list, detail, create, update, and active/inactive/archive status changes.
+- Maintenance plan reads and writes are organization-scoped and narrowed by vehicle-group claims when present.
 - Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
 - Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
 - Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.

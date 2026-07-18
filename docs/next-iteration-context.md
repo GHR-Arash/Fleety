@@ -214,6 +214,12 @@
 - Slice 48 dashboard UI and drill-through is implemented.
 - Protected `/dashboard` loads `DashboardSummaryService`, supports vehicle group/date filters, renders dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and uses service-provided links to source pages.
 - Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
+- Slice 49 maintenance domain and plan APIs are implemented.
+- Maintenance plans are organization-scoped, assigned to vehicle groups, and define at least one interval trigger: calendar days, odometer meters, or engine hours.
+- `AddMaintenancePlans` migration adds `fleety.maintenance_plans` and `fleety.maintenance_plan_vehicle_group_assignments`.
+- Authenticated `/api/maintenance-plans` endpoints support list, detail, create, update, and status changes. Reads/writes enforce organization and vehicle-group authorization.
+- `maintenance-plans.http` documents the new request surface for local manual API checks.
+- Slice 49 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and full `dotnet test Fleety.slnx --no-build` passes 503/503 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -222,9 +228,8 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Slice 49: maintenance domain and plan APIs.
-2. Slice 50: maintenance records and completion.
-3. Slice 51: maintenance UI.
+1. Slice 50: maintenance records and completion.
+2. Slice 51: maintenance UI.
 
 ## Phase 1 Non-Goals
 

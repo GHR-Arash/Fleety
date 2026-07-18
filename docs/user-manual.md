@@ -16,6 +16,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Trip recalculation endpoint
 - Reports UI
 - Dashboard UI and summary API
+- Maintenance plan APIs
 - Vehicle activity CSV export
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
@@ -268,6 +269,20 @@ Optional filters:
 - `to`
 
 The response includes fleet metrics, status counts, trip summary, alert summary, maintenance placeholders, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
+
+## Maintenance Plans
+
+Maintenance plan endpoints require a signed-in user:
+
+- `GET /api/maintenance-plans`
+- `POST /api/maintenance-plans`
+- `GET /api/maintenance-plans/{maintenancePlanId}`
+- `PATCH /api/maintenance-plans/{maintenancePlanId}`
+- `PATCH /api/maintenance-plans/{maintenancePlanId}/status`
+
+Maintenance plans are assigned to vehicle groups and can define calendar, odometer, and engine-hour intervals. At least one interval is required. Status changes support active, inactive, and archived plans.
+
+Use `maintenance-plans.http` for local request examples.
 
 ## Geofence Management UI
 

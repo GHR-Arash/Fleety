@@ -1,0 +1,43 @@
+@baseUrl = http://127.0.0.1:5128
+@maintenancePlanId = 00000000-0000-0000-0000-000000000000
+@vehicleGroupId = 00000000-0000-0000-0000-000000000000
+
+### List maintenance plans
+GET {{baseUrl}}/api/maintenance-plans
+
+### Get maintenance plan
+GET {{baseUrl}}/api/maintenance-plans/{{maintenancePlanId}}
+
+### Create maintenance plan
+POST {{baseUrl}}/api/maintenance-plans
+Content-Type: application/json
+
+{
+  "name": "Oil service",
+  "description": "Engine oil and filters",
+  "intervalDays": 180,
+  "intervalOdometerMeters": 10000,
+  "intervalEngineHours": 250,
+  "vehicleGroupIds": ["{{vehicleGroupId}}"]
+}
+
+### Update maintenance plan
+PATCH {{baseUrl}}/api/maintenance-plans/{{maintenancePlanId}}
+Content-Type: application/json
+
+{
+  "name": "Annual inspection",
+  "description": "Safety inspection",
+  "intervalDays": 365,
+  "intervalOdometerMeters": null,
+  "intervalEngineHours": null,
+  "vehicleGroupIds": ["{{vehicleGroupId}}"]
+}
+
+### Deactivate maintenance plan
+PATCH {{baseUrl}}/api/maintenance-plans/{{maintenancePlanId}}/status
+Content-Type: application/json
+
+{
+  "status": "Inactive"
+}

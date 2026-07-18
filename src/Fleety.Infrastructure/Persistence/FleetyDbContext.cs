@@ -3,6 +3,7 @@ using Fleety.Domain.Alerts;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Geofences;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Fleety.Domain.Organizations;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
@@ -62,6 +63,11 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
 
     public DbSet<AlertRuleVehicleGroupAssignment> AlertRuleVehicleGroupAssignments =>
         Set<AlertRuleVehicleGroupAssignment>();
+
+    public DbSet<MaintenancePlan> MaintenancePlans => Set<MaintenancePlan>();
+
+    public DbSet<MaintenancePlanVehicleGroupAssignment> MaintenancePlanVehicleGroupAssignments =>
+        Set<MaintenancePlanVehicleGroupAssignment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -1167,6 +1173,83 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                 .HasConversion(
                     alertRuleId => alertRuleId.Value,
                     value => new AlertRuleId(value));
+
+            builder.Property(assignment => assignment.VehicleGroupId)
+                .HasConversion(
+                    vehicleGroupId => vehicleGroupId.Value,
+                    value => new VehicleGroupId(value));
+
+            builder.HasIndex(assignment => assignment.VehicleGroupId);
+        });
+
+        modelBuilder.Entity<MaintenancePlan>(builder =>
+        {
+            builder.ToTable("maintenance_plans");
+
+            builder.HasKey(plan => plan.Id);
+
+            builder.Property(plan => plan.Id)
+                .HasConversion(
+                    maintenancePlanId => maintenancePlanId.Value,
+                    value => new MaintenancePlanId(value));
+
+            builder.Property(plan => plan.OrganizationId)
+                .HasConversion(
+                    organizationId => organizationId.Value,
+                    value => new OrganizationId(value));
+
+            builder.Property(plan => plan.Name)
+                .HasMaxLength(MaintenancePlan.NameMaxLength)
+                .IsRequired();
+
+            builder.Property(plan => plan.Description)
+                .HasMaxLength(MaintenancePlan.DescriptionMaxLength);
+
+            builder.Property(plan => plan.IntervalOdometerMeters)
+                .HasPrecision(18, 2);
+
+            builder.Property(plan => plan.IntervalEngineHours)
+                .HasPrecision(18, 2);
+
+            builder.Property(plan => plan.Status)
+                .HasMaxLength(MaintenancePlan.StatusMaxLength)
+                .IsRequired();
+
+            builder.HasMany(plan => plan.VehicleGroupAssignments)
+                .WithOne()
+                .HasForeignKey(assignment => assignment.MaintenancePlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Navigation(plan => plan.VehicleGroupAssignments)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            builder.HasIndex(plan => new
+            {
+                plan.OrganizationId,
+                plan.Status
+            });
+
+            builder.HasIndex(plan => new
+            {
+                plan.OrganizationId,
+                plan.Name
+            });
+        });
+
+        modelBuilder.Entity<MaintenancePlanVehicleGroupAssignment>(builder =>
+        {
+            builder.ToTable("maintenance_plan_vehicle_group_assignments");
+
+            builder.HasKey(assignment => new
+            {
+                assignment.MaintenancePlanId,
+                assignment.VehicleGroupId
+            });
+
+            builder.Property(assignment => assignment.MaintenancePlanId)
+                .HasConversion(
+                    maintenancePlanId => maintenancePlanId.Value,
+                    value => new MaintenancePlanId(value));
 
             builder.Property(assignment => assignment.VehicleGroupId)
                 .HasConversion(

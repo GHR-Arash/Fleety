@@ -762,6 +762,72 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                     b.ToTable("geofence_vehicle_states", "fleety");
                 });
 
+            modelBuilder.Entity("Fleety.Domain.Maintenance.MaintenancePlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("IntervalDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("IntervalEngineHours")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("IntervalOdometerMeters")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Name");
+
+                    b.HasIndex("OrganizationId", "Status");
+
+                    b.ToTable("maintenance_plans", "fleety");
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Maintenance.MaintenancePlanVehicleGroupAssignment", b =>
+                {
+                    b.Property<Guid>("MaintenancePlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VehicleGroupId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("MaintenancePlanId", "VehicleGroupId");
+
+                    b.HasIndex("VehicleGroupId");
+
+                    b.ToTable("maintenance_plan_vehicle_group_assignments", "fleety");
+                });
+
             modelBuilder.Entity("Fleety.Domain.Organizations.Organization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1262,6 +1328,15 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Fleety.Domain.Maintenance.MaintenancePlanVehicleGroupAssignment", b =>
+                {
+                    b.HasOne("Fleety.Domain.Maintenance.MaintenancePlan", null)
+                        .WithMany("VehicleGroupAssignments")
+                        .HasForeignKey("MaintenancePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Fleety.Domain.Trips.TripRoutePoint", b =>
                 {
                     b.HasOne("Fleety.Domain.Trips.Trip", null)
@@ -1336,6 +1411,11 @@ namespace Fleety.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("PolygonVertices");
 
+                    b.Navigation("VehicleGroupAssignments");
+                });
+
+            modelBuilder.Entity("Fleety.Domain.Maintenance.MaintenancePlan", b =>
+                {
                     b.Navigation("VehicleGroupAssignments");
                 });
 
