@@ -8,7 +8,7 @@
 - [x] Run final build.
 - [x] Run final automated tests.
 - [x] Document local runtime smoke blocker.
-- [ ] Commit and push closure.
+- [x] Commit and push closure.
 
 ## Notes
 
