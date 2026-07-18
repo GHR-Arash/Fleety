@@ -10,7 +10,8 @@ public sealed class MaintenanceRecordService(
     ICurrentOrganizationContext currentOrganization,
     IMaintenanceRecordRepository maintenanceRecords,
     IMaintenancePlanRepository maintenancePlans,
-    IVehicleRepository vehicles)
+    IVehicleRepository vehicles,
+    MaintenanceDueGenerationService dueGeneration)
 {
     /// <summary>
     /// Lists maintenance records visible through the current vehicle-group scope.
@@ -18,6 +19,8 @@ public sealed class MaintenanceRecordService(
     public async Task<IReadOnlyCollection<MaintenanceRecordDto>> ListAsync(
         CancellationToken cancellationToken = default)
     {
+        await dueGeneration.GenerateDueAsync(DateTimeOffset.UtcNow, cancellationToken);
+
         var results = await maintenanceRecords.ListByOrganizationAsync(
             currentOrganization.OrganizationId,
             cancellationToken);

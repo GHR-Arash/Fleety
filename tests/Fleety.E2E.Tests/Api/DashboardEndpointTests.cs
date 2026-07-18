@@ -4,8 +4,12 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Authorization;
 using Fleety.Application.Dashboard;
+using Fleety.Application.Fleet;
 using Fleety.Application.Identity;
+using Fleety.Application.Maintenance;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -104,9 +108,15 @@ public sealed class DashboardEndpointTests
 
                     services.RemoveAll<IDashboardSummaryRepository>();
                     services.RemoveAll<IOrganizationSettingsRepository>();
+                    services.RemoveAll<IMaintenancePlanRepository>();
+                    services.RemoveAll<IMaintenanceRecordRepository>();
+                    services.RemoveAll<IVehicleRepository>();
                     services.AddSingleton<IDashboardSummaryRepository>(repository);
                     services.AddSingleton<IOrganizationSettingsRepository>(
                         new InMemoryOrganizationSettingsRepository(TimeZoneInfo.Utc.Id));
+                    services.AddSingleton<IMaintenancePlanRepository>(new EmptyMaintenancePlanRepository());
+                    services.AddSingleton<IMaintenanceRecordRepository>(new EmptyMaintenanceRecordRepository());
+                    services.AddSingleton<IVehicleRepository>(new EmptyVehicleRepository());
                 });
             });
     }
@@ -194,5 +204,66 @@ public sealed class DashboardEndpointTests
             CancellationToken cancellationToken) =>
             Task.FromResult<OrganizationSettingsDto?>(
                 new OrganizationSettingsDto(organizationId.Value, name, defaultTimezone));
+    }
+
+    private sealed class EmptyMaintenancePlanRepository : IMaintenancePlanRepository
+    {
+        public Task AddAsync(MaintenancePlan maintenancePlan, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<MaintenancePlan?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenancePlanId maintenancePlanId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<MaintenancePlan?>(null);
+
+        public Task<IReadOnlyCollection<MaintenancePlan>> ListNonArchivedByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenancePlan>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class EmptyMaintenanceRecordRepository : IMaintenanceRecordRepository
+    {
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<MaintenanceRecord?>(null);
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class EmptyVehicleRepository : IVehicleRepository
+    {
+        public Task AddAsync(Vehicle vehicle, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> ExistsActivePlateAsync(
+            OrganizationId organizationId,
+            string plateNumber,
+            VehicleId? excludedVehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<Vehicle?> GetByIdAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<Vehicle?>(null);
+
+        public Task<IReadOnlyCollection<Vehicle>> ListActiveByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<Vehicle>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

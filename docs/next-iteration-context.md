@@ -243,6 +243,9 @@
 - `/reports`, `/dashboard`, report CSV endpoints, and the dashboard summary endpoint support organization-local date-only filters through `fromDate` and `toDate` while preserving existing offset-based `from` and `to` parameters.
 - Vehicle activity, idle, offline, driver activity, and maintenance CSV timestamps are formatted in the organization default timezone.
 - Reporting reads fall back to UTC for invalid legacy timezone values; organization settings updates reject unrecognized timezone IDs.
+- Slice 55 automatic maintenance due generation is implemented.
+- `MaintenanceDueGenerationService` creates scheduled records when active maintenance plan next-due date, odometer, or engine-hour markers are reached by active vehicles in assigned groups.
+- Due generation is idempotent while a scheduled record exists for the same plan/vehicle, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -251,7 +254,7 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Later: automatic maintenance due generation.
+1. Later: Phase 5 verification and documentation closure.
 
 ## Phase 1 Non-Goals
 

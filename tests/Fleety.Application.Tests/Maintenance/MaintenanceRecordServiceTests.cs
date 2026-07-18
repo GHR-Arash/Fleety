@@ -133,12 +133,16 @@ public sealed class MaintenanceRecordServiceTests
         InMemoryMaintenanceRecordRepository records,
         InMemoryMaintenancePlanRepository plans,
         InMemoryVehicleRepository vehicles,
-        IReadOnlyCollection<Guid>? vehicleGroupIds = null) =>
-        new(
-            new TestOrganizationContext(organizationId, vehicleGroupIds),
+        IReadOnlyCollection<Guid>? vehicleGroupIds = null)
+    {
+        var context = new TestOrganizationContext(organizationId, vehicleGroupIds);
+        return new(
+            context,
             records,
             plans,
-            vehicles);
+            vehicles,
+            new MaintenanceDueGenerationService(context, plans, records, vehicles));
+    }
 
     private static MaintenancePlan NewPlan(
         OrganizationId organizationId,

@@ -138,6 +138,23 @@ Deliver fleet-manager and maintenance-manager visibility beyond live operations:
 
 ### Slice 55: Phase 5 Verification And Docs
 
+**Superseded numbering:** Automatic maintenance due generation was inserted before final closure, so final verification is now Slice 56.
+
+### Slice 55: Automatic Maintenance Due Generation
+
+**Goal:** Generate scheduled maintenance records when date, odometer, or engine-hour due markers are reached.
+
+**Acceptance criteria:**
+- Active plans create due scheduled records for active vehicles in assigned groups.
+- Due generation is idempotent for plan/vehicle pairs that already have scheduled records.
+- Vehicle-group restrictions are enforced.
+
+**Verification:**
+- Application tests for date, odometer, engine-hour, duplicate, and restricted-group cases.
+- E2E/API test for the due generation endpoint.
+
+### Slice 56: Phase 5 Verification And Docs
+
 **Goal:** Close Phase 5 with documentation, context updates, and full verification.
 
 **Acceptance criteria:**

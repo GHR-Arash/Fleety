@@ -1,6 +1,10 @@
 using Fleety.Application.Authorization;
 using Fleety.Application.Dashboard;
+using Fleety.Application.Fleet;
+using Fleety.Application.Maintenance;
+using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 
 namespace Fleety.Application.Tests.Dashboard;
 
@@ -13,9 +17,11 @@ public sealed class DashboardSummaryServiceTests
         var allowedGroupId = Guid.NewGuid();
         var blockedGroupId = Guid.NewGuid();
         var repository = new CapturingDashboardSummaryRepository();
+        var context = new TestOrganizationContext(organizationId, UserId.New(), [allowedGroupId]);
         var service = new DashboardSummaryService(
-            new TestOrganizationContext(organizationId, UserId.New(), [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewDueGenerationService(context));
 
         var result = await service.GetSummaryAsync(new(blockedGroupId, null, null));
 
@@ -31,9 +37,11 @@ public sealed class DashboardSummaryServiceTests
         var from = new DateTimeOffset(2026, 7, 17, 8, 0, 0, TimeSpan.Zero);
         var to = new DateTimeOffset(2026, 7, 17, 18, 0, 0, TimeSpan.Zero);
         var repository = new CapturingDashboardSummaryRepository();
+        var context = new TestOrganizationContext(organizationId, UserId.New(), [allowedGroupId]);
         var service = new DashboardSummaryService(
-            new TestOrganizationContext(organizationId, UserId.New(), [allowedGroupId]),
-            repository);
+            context,
+            repository,
+            NewDueGenerationService(context));
 
         var result = await service.GetSummaryAsync(new(allowedGroupId, from, to));
 
@@ -60,6 +68,13 @@ public sealed class DashboardSummaryServiceTests
         public IReadOnlyCollection<Guid> VehicleGroupIds { get; } = vehicleGroupIds;
     }
 
+    private static MaintenanceDueGenerationService NewDueGenerationService(TestOrganizationContext context) =>
+        new(
+            context,
+            new EmptyMaintenancePlanRepository(),
+            new EmptyMaintenanceRecordRepository(),
+            new EmptyVehicleRepository());
+
     private sealed class CapturingDashboardSummaryRepository : IDashboardSummaryRepository
     {
         public DashboardSummaryQuery? LastQuery { get; private set; }
@@ -78,5 +93,66 @@ public sealed class DashboardSummaryServiceTests
                 new DashboardAlertSummaryDto(0, 0, 0, "/alerts"),
                 new DashboardMaintenanceSummaryDto(0, 0, "/maintenance")));
         }
+    }
+
+    private sealed class EmptyMaintenancePlanRepository : IMaintenancePlanRepository
+    {
+        public Task AddAsync(MaintenancePlan maintenancePlan, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<MaintenancePlan?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenancePlanId maintenancePlanId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<MaintenancePlan?>(null);
+
+        public Task<IReadOnlyCollection<MaintenancePlan>> ListNonArchivedByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenancePlan>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class EmptyMaintenanceRecordRepository : IMaintenanceRecordRepository
+    {
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<MaintenanceRecord?>(null);
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class EmptyVehicleRepository : IVehicleRepository
+    {
+        public Task AddAsync(Vehicle vehicle, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> ExistsActivePlateAsync(
+            OrganizationId organizationId,
+            string plateNumber,
+            VehicleId? excludedVehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<Vehicle?> GetByIdAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<Vehicle?>(null);
+
+        public Task<IReadOnlyCollection<Vehicle>> ListActiveByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<Vehicle>>([]);
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

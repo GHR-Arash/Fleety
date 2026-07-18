@@ -122,6 +122,31 @@ public sealed class MaintenanceRecordsEndpointTests
     }
 
     [Fact]
+    public async Task GenerateDue_CreatesDueMaintenanceRecord()
+    {
+        var organizationId = OrganizationId.New();
+        var groupId = VehicleGroupId.New();
+        var plan = NewPlan(organizationId, [groupId]);
+        plan.AdvanceAfterCompletion(DateTimeOffset.UtcNow, 1000, null);
+        var vehicle = NewVehicle(organizationId, groupId, odometer: 12_000);
+        var records = new InMemoryMaintenanceRecordRepository();
+        await using var app = CreateAuthenticatedApp(
+            records,
+            new InMemoryMaintenancePlanRepository([plan]),
+            new InMemoryVehicleRepository([vehicle]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        using var response = await client.PostAsync("/api/maintenance-records/generate-due", null);
+        var result = await response.Content.ReadFromJsonAsync<MaintenanceDueGenerationResult>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, result!.CreatedCount);
+        Assert.Equal(vehicle.Id, Assert.Single(records.MaintenanceRecords).VehicleId);
+    }
+
+
+    [Fact]
     public async Task DetailAndComplete_ReturnNotFoundForRestrictedVehicleGroup()
     {
         var organizationId = OrganizationId.New();
@@ -213,12 +238,18 @@ public sealed class MaintenanceRecordsEndpointTests
             250,
             vehicleGroupIds);
 
-    private static Vehicle NewVehicle(OrganizationId organizationId, VehicleGroupId vehicleGroupId) =>
+    private static Vehicle NewVehicle(
+        OrganizationId organizationId,
+        VehicleGroupId vehicleGroupId,
+        decimal? odometer = null,
+        decimal? engineHours = null) =>
         new(
             VehicleId.New(),
             organizationId,
             vehicleGroupId,
-            $"PLT-{Guid.NewGuid():N}");
+            $"PLT-{Guid.NewGuid():N}",
+            odometer: odometer,
+            engineHours: engineHours);
 
     private sealed class InMemoryMaintenanceRecordRepository(IEnumerable<MaintenanceRecord>? records = null)
         : IMaintenanceRecordRepository

@@ -1,10 +1,12 @@
 using Fleety.Application.Authorization;
+using Fleety.Application.Maintenance;
 
 namespace Fleety.Application.Dashboard;
 
 public sealed class DashboardSummaryService(
     ICurrentOrganizationContext currentOrganization,
-    IDashboardSummaryRepository repository)
+    IDashboardSummaryRepository repository,
+    MaintenanceDueGenerationService dueGeneration)
 {
     private static readonly TimeSpan DefaultWindow = TimeSpan.FromDays(1);
 
@@ -21,6 +23,8 @@ public sealed class DashboardSummaryService(
         }
 
         var evaluatedAt = DateTimeOffset.UtcNow;
+        await dueGeneration.GenerateDueAsync(evaluatedAt, cancellationToken);
+
         var to = request.To ?? evaluatedAt;
         var from = request.From ?? to.Subtract(DefaultWindow);
 

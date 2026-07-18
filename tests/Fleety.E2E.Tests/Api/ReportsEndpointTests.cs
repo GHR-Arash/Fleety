@@ -241,9 +241,13 @@ public sealed class ReportsEndpointTests
 
                     services.RemoveAll<IVehicleActivityReportRepository>();
                     services.RemoveAll<IMaintenanceRecordRepository>();
+                    services.RemoveAll<IMaintenancePlanRepository>();
+                    services.RemoveAll<IVehicleRepository>();
                     services.RemoveAll<IOrganizationSettingsRepository>();
                     services.AddSingleton<IVehicleActivityReportRepository>(repository);
                     services.AddSingleton<IMaintenanceRecordRepository>(maintenanceRecords ?? new InMemoryMaintenanceRecordRepository([]));
+                    services.AddSingleton<IMaintenancePlanRepository>(new InMemoryMaintenancePlanRepository([]));
+                    services.AddSingleton<IVehicleRepository>(new InMemoryVehicleRepository([]));
                     services.AddSingleton<IOrganizationSettingsRepository>(
                         new InMemoryOrganizationSettingsRepository(timezone ?? TimeZoneInfo.Utc.Id));
                 });
@@ -389,6 +393,60 @@ public sealed class ReportsEndpointTests
             CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>(
                 maintenanceRecords.Where(record => record.OrganizationId == organizationId).ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryMaintenancePlanRepository(IEnumerable<MaintenancePlan> maintenancePlans)
+        : IMaintenancePlanRepository
+    {
+        private readonly List<MaintenancePlan> maintenancePlans = maintenancePlans.ToList();
+
+        public Task AddAsync(MaintenancePlan maintenancePlan, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<MaintenancePlan?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenancePlanId maintenancePlanId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(maintenancePlans.SingleOrDefault(plan =>
+                plan.OrganizationId == organizationId && plan.Id == maintenancePlanId));
+
+        public Task<IReadOnlyCollection<MaintenancePlan>> ListNonArchivedByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenancePlan>>(maintenancePlans
+                .Where(plan => plan.OrganizationId == organizationId && !plan.IsArchived)
+                .ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryVehicleRepository(IEnumerable<Vehicle> vehicles) : IVehicleRepository
+    {
+        private readonly List<Vehicle> vehicles = vehicles.ToList();
+
+        public Task AddAsync(Vehicle vehicle, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> ExistsActivePlateAsync(
+            OrganizationId organizationId,
+            string plateNumber,
+            VehicleId? excludedVehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+
+        public Task<Vehicle?> GetByIdAsync(
+            OrganizationId organizationId,
+            VehicleId vehicleId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(vehicles.SingleOrDefault(vehicle =>
+                vehicle.OrganizationId == organizationId && vehicle.Id == vehicleId));
+
+        public Task<IReadOnlyCollection<Vehicle>> ListActiveByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<Vehicle>>(vehicles
+                .Where(vehicle => vehicle.OrganizationId == organizationId && !vehicle.IsArchived)
+                .ToArray());
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }

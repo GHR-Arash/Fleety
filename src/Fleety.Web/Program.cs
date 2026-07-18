@@ -63,6 +63,7 @@ builder.Services.AddScoped<IAlertNotificationWriter, AlertNotificationWriter>();
 builder.Services.AddScoped<AlertRuleService>();
 builder.Services.AddScoped<DashboardSummaryService>();
 builder.Services.AddScoped<MaintenancePlanService>();
+builder.Services.AddScoped<MaintenanceDueGenerationService>();
 builder.Services.AddScoped<MaintenanceRecordService>();
 builder.Services.AddScoped<OrganizationUserService>();
 builder.Services.AddScoped<OrganizationSettingsService>();

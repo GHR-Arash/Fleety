@@ -103,6 +103,8 @@
 - Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page that calls `MaintenancePlanService`, `MaintenanceRecordService`, `VehicleGroupService`, and `VehicleService` directly.
 - `/maintenance` supports plan create/edit/status/archive, record scheduling, scheduled-record completion/cancellation, vehicle-group/status filters, and next-due/readings display.
 - Due scheduled maintenance records mark vehicles as under maintenance in vehicle registry and live tracking read models until the record is completed or cancelled.
+- `MaintenanceDueGenerationService` creates missing scheduled maintenance records when active plan next-due date, odometer, or engine-hour markers are reached by active vehicles in assigned groups.
+- Maintenance due generation is idempotent per active plan/vehicle while a scheduled record already exists, respects vehicle-group authorization, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
 - Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
 - Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
 - Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.

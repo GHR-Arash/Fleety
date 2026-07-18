@@ -36,6 +36,14 @@ public static class MaintenanceRecordsEndpoint
             return ToHttpResult(result, created: true);
         });
 
+        group.MapPost("/generate-due", async (
+            MaintenanceDueGenerationService dueGeneration,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await dueGeneration.GenerateDueAsync(DateTimeOffset.UtcNow, cancellationToken);
+            return Results.Ok(result);
+        });
+
         group.MapPost("/{maintenanceRecordId:guid}/complete", async (
             Guid maintenanceRecordId,
             CompleteMaintenanceRecordBody body,

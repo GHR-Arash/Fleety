@@ -321,6 +321,7 @@ Maintenance record endpoints require a signed-in user:
 
 - `GET /api/maintenance-records`
 - `POST /api/maintenance-records`
+- `POST /api/maintenance-records/generate-due`
 - `GET /api/maintenance-records/{maintenanceRecordId}`
 - `POST /api/maintenance-records/{maintenanceRecordId}/complete`
 - `POST /api/maintenance-records/{maintenanceRecordId}/cancel`
@@ -328,6 +329,8 @@ Maintenance record endpoints require a signed-in user:
 Maintenance records schedule work against an active vehicle and an active maintenance plan assigned to that vehicle's group. Records can be scheduled, completed, or cancelled.
 
 Scheduled records due now or earlier mark the vehicle as under maintenance until the record is completed or cancelled. The `/vehicles` and `/live` pages show a maintenance badge for those vehicles.
+
+Due generation creates missing scheduled records when an active plan's next-due date, odometer marker, or engine-hour marker is reached by an active vehicle in an assigned group. It runs before maintenance record lists and dashboard summaries are returned, and can also be triggered explicitly with `POST /api/maintenance-records/generate-due`. Existing scheduled records prevent duplicate generated records for the same plan and vehicle.
 
 Completion captures service timestamp, optional odometer meters, optional engine hours, optional cost, and notes. Completing a record advances the linked maintenance plan's next-due date, odometer, and engine-hour markers when the plan has matching intervals and the completion includes matching readings.
 
@@ -524,4 +527,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and automatic maintenance due generation
+- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, and distance-based geofence hysteresis buffers

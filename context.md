@@ -183,8 +183,10 @@
 - Slice 54 adds organization timezone behavior for reports and dashboard filters.
 - Date-only report/dashboard filters resolve through the organization default timezone using `fromDate` and `toDate`; existing offset-based `from` and `to` filters remain supported.
 - Report CSV timestamps and `/reports`/`/dashboard` labels display in the organization default timezone. Invalid legacy timezone values fall back to UTC for read paths, while organization settings updates reject unrecognized timezone IDs.
+- Slice 55 adds automatic maintenance due generation from active plan next-due date, odometer, and engine-hour markers.
+- Due generation creates missing scheduled records for active vehicles in assigned groups, skips duplicate scheduled plan/vehicle pairs, respects vehicle-group scope, runs before maintenance record list reads and dashboard summary reads, and is exposed at `POST /api/maintenance-records/generate-due`.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 target is automatic maintenance due generation.
+- Next Phase 5 target is verification and documentation closure.
 
 ## Open Decisions
 
