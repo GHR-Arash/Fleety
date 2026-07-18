@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Fleety.Application.Alerts;
 using Fleety.Application.Authorization;
+using Fleety.Application.Dashboard;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
@@ -28,6 +30,7 @@ public sealed class RegistryPagesTests
 {
     public static TheoryData<string, string> Routes => new()
     {
+        { "/dashboard", "Dashboard" },
         { "/live", "Live Tracking" },
         { "/trips", "Trips" },
         { "/reports", "Reports" },
@@ -208,6 +211,52 @@ public sealed class RegistryPagesTests
         Assert.Contains(">Reset</button>", html);
         Assert.Contains("data-testid=\"reports-vehicle-activity-export-csv\"", html);
         Assert.Contains("/api/reports/vehicle-activity.csv?limit=500", html);
+    }
+
+    [Fact]
+    public async Task DashboardPage_RendersSummaryAndDrillThroughForAuthenticatedUser()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Primary");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryVehicleGroupRepository([vehicleGroup]),
+            new InMemoryVehicleRepository(),
+            new InMemoryDriverRepository(),
+            new InMemoryTrackingDeviceRepository(),
+            new InMemoryDriverAssignmentRepository(),
+            new InMemoryDeviceAssignmentRepository(),
+            dashboardSummary: new InMemoryDashboardSummaryRepository(vehicleGroup.Id.Value));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var html = await client.GetStringAsync("/dashboard");
+
+        Assert.Contains("Dashboard", html);
+        Assert.Contains("href=\"/dashboard\"", html);
+        Assert.Contains("data-testid=\"dashboard-vehicle-group-filter\"", html);
+        Assert.Contains("data-testid=\"dashboard-from-filter\"", html);
+        Assert.Contains("data-testid=\"dashboard-to-filter\"", html);
+        Assert.Contains("data-testid=\"dashboard-period\"", html);
+        Assert.Contains("data-testid=\"dashboard-metrics\"", html);
+        Assert.Contains("data-testid=\"dashboard-metric\"", html);
+        Assert.Contains("Vehicles", html);
+        Assert.Contains(">12<", html);
+        Assert.Contains("Open alerts", html);
+        Assert.Contains(">5<", html);
+        Assert.Contains("1.2 km", html);
+        Assert.Contains("15m 0s", html);
+        Assert.Contains("87.5%", html);
+        Assert.Contains("data-testid=\"dashboard-fleet-status\"", html);
+        Assert.Contains("Moving", html);
+        Assert.Contains("href=\"/live?status=Moving\"", html);
+        Assert.Contains("data-testid=\"dashboard-trip-summary\"", html);
+        Assert.Contains("href=\"/trips?vehicleGroupId=", html);
+        Assert.Contains("data-testid=\"dashboard-alert-summary\"", html);
+        Assert.Contains("href=\"/alerts?status=open", html);
+        Assert.Contains("data-testid=\"dashboard-maintenance-summary\"", html);
+        Assert.Contains("href=\"/maintenance\"", html);
+        Assert.Contains(">Apply</button>", html);
+        Assert.Contains(">Reset</button>", html);
     }
 
     [Fact]
@@ -503,7 +552,8 @@ public sealed class RegistryPagesTests
         IAlertRuleRepository? alertRules = null,
         InMemoryAlertRepository? alertRepository = null,
         IAlertAssigneeRepository? alertAssignees = null,
-        IAlertNotificationRepository? alertNotifications = null)
+        IAlertNotificationRepository? alertNotifications = null,
+        IDashboardSummaryRepository? dashboardSummary = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -535,6 +585,7 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IAlertReadRepository>();
                     services.RemoveAll<IAlertAssigneeRepository>();
                     services.RemoveAll<IAlertNotificationRepository>();
+                    services.RemoveAll<IDashboardSummaryRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IDriverRepository>(drivers);
@@ -553,6 +604,7 @@ public sealed class RegistryPagesTests
                     services.AddSingleton<IAlertReadRepository>(new InMemoryAlertReadRepository(alerts.Alerts));
                     services.AddSingleton(alertAssignees ?? new InMemoryAlertAssigneeRepository());
                     services.AddSingleton(alertNotifications ?? new InMemoryAlertNotificationRepository());
+                    services.AddSingleton(dashboardSummary ?? new InMemoryDashboardSummaryRepository());
                 });
             });
     }
@@ -1186,6 +1238,37 @@ public sealed class RegistryPagesTests
                 .ToArray();
 
             return Task.FromResult<IReadOnlyCollection<VehicleActivityReportRow>>(results);
+        }
+    }
+
+    private sealed class InMemoryDashboardSummaryRepository(Guid? vehicleGroupId = null) : IDashboardSummaryRepository
+    {
+        public Task<DashboardSummaryDto> GetSummaryAsync(
+            DashboardSummaryQuery query,
+            CancellationToken cancellationToken)
+        {
+            var groupId = query.VehicleGroupId ?? vehicleGroupId ?? Guid.NewGuid();
+
+            return Task.FromResult(new DashboardSummaryDto(
+                DateTimeOffset.Parse("2026-07-18T08:00:00Z", CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse("2026-07-18T09:00:00Z", CultureInfo.InvariantCulture),
+                [
+                    new DashboardMetricDto("vehicles", "Vehicles", 12, "count", "/live"),
+                    new DashboardMetricDto("activeTrips", "Active trips", 3, "count", $"/trips?vehicleGroupId={groupId:D}"),
+                    new DashboardMetricDto("openAlerts", "Open alerts", 5, "count", $"/alerts?status=open&vehicleGroupId={groupId:D}"),
+                    new DashboardMetricDto("distance", "Distance", 1200, "meters", "/reports"),
+                    new DashboardMetricDto("idleTime", "Idle time", 900, "seconds", "/reports"),
+                    new DashboardMetricDto("utilization", "Utilization", 87.5m, "percent", "/reports"),
+                    new DashboardMetricDto("activeDrivers", "Active drivers", 9, "count", "/reports"),
+                    new DashboardMetricDto("maintenanceDue", "Maintenance due", 0, "count", "/maintenance")
+                ],
+                [
+                    new DashboardStatusCountDto("Moving", 7, "/live?status=Moving"),
+                    new DashboardStatusCountDto("Idle", 2, "/live?status=Idle")
+                ],
+                new DashboardTripSummaryDto(3, 8, 1200, 87.5, $"/trips?vehicleGroupId={groupId:D}"),
+                new DashboardAlertSummaryDto(5, 2, 1, $"/alerts?status=open&vehicleGroupId={groupId:D}"),
+                new DashboardMaintenanceSummaryDto(0, 0, "/maintenance")));
         }
     }
 

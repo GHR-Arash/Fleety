@@ -211,18 +211,20 @@
 - User-management APIs exist under `/api/users`, `/api/roles`, `/api/account/change-password`, and `/api/organization`; inactive users are signed out on authenticated requests.
 - Slice 47 dashboard summary foundation is implemented.
 - Authenticated `GET /api/dashboard/summary` returns organization-scoped and vehicle-group-authorized fleet/trip/alert/status metrics with drill-through links. Maintenance values are placeholders until later Phase 5 slices.
+- Slice 48 dashboard UI and drill-through is implemented.
+- Protected `/dashboard` loads `DashboardSummaryService`, supports vehicle group/date filters, renders dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and uses service-provided links to source pages.
+- Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-Phase 5 should continue with dashboard UI and maintenance workflows:
+Phase 5 should continue with maintenance workflows:
 
-1. Slice 48: protected `/dashboard` UI and drill-through.
-2. Slice 49: maintenance domain and plan APIs.
-3. Slice 50: maintenance records and completion.
-4. Slice 51: maintenance UI.
+1. Slice 49: maintenance domain and plan APIs.
+2. Slice 50: maintenance records and completion.
+3. Slice 51: maintenance UI.
 
 ## Phase 1 Non-Goals
 

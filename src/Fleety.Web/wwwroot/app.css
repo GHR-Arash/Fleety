@@ -542,6 +542,67 @@ textarea.input {
     margin-top: 20px;
 }
 
+.dashboard-filter-panel {
+    margin-bottom: 20px;
+}
+
+.dashboard-period {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    color: #5f6f7a;
+}
+
+.dashboard-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dashboard-metric-card {
+    min-width: 0;
+    border: 1px solid #dbe2e7;
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 14px;
+    color: #172026;
+    text-decoration: none;
+}
+
+.dashboard-metric-card:hover,
+.dashboard-metric-card:focus,
+.dashboard-link-row:hover,
+.dashboard-link-row:focus {
+    border-color: #176b87;
+    background: #f2f8fa;
+}
+
+.dashboard-metric-card span {
+    display: block;
+    overflow-wrap: anywhere;
+    color: #5f6f7a;
+    font-size: 0.84rem;
+}
+
+.dashboard-metric-card strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 1.45rem;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.dashboard-link-row {
+    color: #172026;
+    text-decoration: none;
+}
+
 .live-summary-item {
     min-width: 0;
     border: 1px solid #dbe2e7;
@@ -760,6 +821,8 @@ textarea.input {
     .live-filters,
     .live-summary,
     .report-summary,
+    .dashboard-metrics,
+    .dashboard-grid,
     .form-grid {
         grid-template-columns: 1fr;
     }

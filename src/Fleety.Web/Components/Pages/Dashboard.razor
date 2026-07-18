@@ -1,0 +1,266 @@
+@page "/dashboard"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using Fleety.Application.Dashboard
+@using Fleety.Application.Fleet
+@inject DashboardSummaryService DashboardSummaryService
+@inject VehicleGroupService VehicleGroupService
+
+<PageTitle>Dashboard</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p>Review fleet, trip, alert, and maintenance signals for authorized vehicles.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    <section class="panel dashboard-filter-panel">
+        <div class="panel-title-row">
+            <h2>Filters</h2>
+        </div>
+        <div class="form-grid">
+            <label>
+                Vehicle group
+                <select @bind="vehicleGroupIdText" data-testid="dashboard-vehicle-group-filter">
+                    <option value="">All groups</option>
+                    @foreach (var group in vehicleGroups)
+                    {
+                        <option value="@group.Id">@group.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                From
+                <input type="date" @bind="fromDate" data-testid="dashboard-from-filter" />
+            </label>
+            <label>
+                To
+                <input type="date" @bind="toDate" data-testid="dashboard-to-filter" />
+            </label>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="primary-button" @onclick="LoadDashboardAsync" disabled="@isLoading">Apply</button>
+            <button type="button" class="secondary-button" @onclick="ClearFiltersAsync" disabled="@isLoading">Reset</button>
+        </div>
+    </section>
+
+    @if (isLoading)
+    {
+        <p class="empty-text">Loading dashboard...</p>
+    }
+    else if (summary is null)
+    {
+        <p class="empty-text">No dashboard summary is available for the selected filters.</p>
+    }
+    else
+    {
+        <section class="dashboard-period" data-testid="dashboard-period">
+            <span>@summary.From.ToLocalTime().ToString("g")</span>
+            <strong>to</strong>
+            <span>@summary.To.ToLocalTime().ToString("g")</span>
+        </section>
+
+        <section class="dashboard-metrics" data-testid="dashboard-metrics" aria-label="Dashboard metrics">
+            @foreach (var metric in summary.Metrics)
+            {
+                <a class="dashboard-metric-card" href="@metric.LinkHref" data-testid="dashboard-metric">
+                    <span>@metric.Label</span>
+                    <strong>@FormatMetric(metric)</strong>
+                </a>
+            }
+        </section>
+
+        <section class="dashboard-grid">
+            <div class="panel" data-testid="dashboard-fleet-status">
+                <div class="panel-title-row">
+                    <h2>Fleet Status</h2>
+                    <a class="secondary-button export-link" href="/live">Live</a>
+                </div>
+                @if (summary.FleetStatus.Count == 0)
+                {
+                    <p class="empty-text">No active vehicles match the selected filters.</p>
+                }
+                else
+                {
+                    <div class="data-list compact-list">
+                        @foreach (var status in summary.FleetStatus)
+                        {
+                            <a class="list-row compact-row dashboard-link-row" href="@status.LinkHref">
+                                <span>@status.Status</span>
+                                <strong>@status.Count</strong>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="panel" data-testid="dashboard-trip-summary">
+                <div class="panel-title-row">
+                    <h2>Trips</h2>
+                    <a class="secondary-button export-link" href="@summary.Trips.LinkHref">Trips</a>
+                </div>
+                <dl class="details-list">
+                    <div>
+                        <dt>Active</dt>
+                        <dd>@summary.Trips.ActiveTrips</dd>
+                    </div>
+                    <div>
+                        <dt>Completed</dt>
+                        <dd>@summary.Trips.CompletedTrips</dd>
+                    </div>
+                    <div>
+                        <dt>Distance</dt>
+                        <dd>@FormatDistance(summary.Trips.DistanceMeters)</dd>
+                    </div>
+                    <div>
+                        <dt>Utilization</dt>
+                        <dd>@summary.Trips.UtilizationPercent.ToString("F1", CultureInfo.InvariantCulture)%</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="panel" data-testid="dashboard-alert-summary">
+                <div class="panel-title-row">
+                    <h2>Alerts</h2>
+                    <a class="secondary-button export-link" href="@summary.Alerts.LinkHref">Alerts</a>
+                </div>
+                <dl class="details-list">
+                    <div>
+                        <dt>Open</dt>
+                        <dd>@summary.Alerts.OpenAlerts</dd>
+                    </div>
+                    <div>
+                        <dt>Acknowledged</dt>
+                        <dd>@summary.Alerts.AcknowledgedAlerts</dd>
+                    </div>
+                    <div>
+                        <dt>Escalated</dt>
+                        <dd>@summary.Alerts.EscalatedAlerts</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="panel" data-testid="dashboard-maintenance-summary">
+                <div class="panel-title-row">
+                    <h2>Maintenance</h2>
+                    <a class="secondary-button export-link" href="@summary.Maintenance.LinkHref">Maintenance</a>
+                </div>
+                <dl class="details-list">
+                    <div>
+                        <dt>Due</dt>
+                        <dd>@summary.Maintenance.DueCount</dd>
+                    </div>
+                    <div>
+                        <dt>Unavailable</dt>
+                        <dd>@summary.Maintenance.UnavailableVehicleCount</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+    }
+</main>
+
+@code {
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private DashboardSummaryDto? summary;
+    private string? vehicleGroupIdText;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            await LoadDashboardAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Dashboard could not be loaded: {exception.Message}";
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            summary = await DashboardSummaryService.GetSummaryAsync(new(
+                ParseGuid(vehicleGroupIdText),
+                ToStartOfDay(fromDate),
+                ToEndOfDay(toDate)));
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Dashboard summary could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        vehicleGroupIdText = null;
+        fromDate = null;
+        toDate = null;
+        await LoadDashboardAsync();
+    }
+
+    private static Guid? ParseGuid(string? value)
+    {
+        return Guid.TryParse(value, out var parsed) ? parsed : null;
+    }
+
+    private static DateTimeOffset? ToStartOfDay(DateTime? value)
+    {
+        return value is null ? null : new DateTimeOffset(value.Value.Date, TimeSpan.Zero);
+    }
+
+    private static DateTimeOffset? ToEndOfDay(DateTime? value)
+    {
+        return value is null
+            ? null
+            : new DateTimeOffset(value.Value.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+    }
+
+    private static string FormatMetric(DashboardMetricDto metric)
+    {
+        return metric.Unit switch
+        {
+            "meters" => FormatDistance((double)metric.Value),
+            "seconds" => FormatDuration((double)metric.Value),
+            "percent" => $"{metric.Value.ToString("F1", CultureInfo.InvariantCulture)}%",
+            _ => metric.Value.ToString("0.##", CultureInfo.InvariantCulture)
+        };
+    }
+
+    private static string FormatDistance(double meters)
+    {
+        return meters >= 1000
+            ? $"{meters / 1000:F1} km"
+            : $"{meters:F0} m";
+    }
+
+    private static string FormatDuration(double seconds)
+    {
+        var duration = TimeSpan.FromSeconds(seconds);
+        return duration.TotalHours >= 1
+            ? $"{(int)duration.TotalHours}h {duration.Minutes}m"
+            : $"{duration.Minutes}m {duration.Seconds}s";
+    }
+}

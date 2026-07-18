@@ -161,8 +161,10 @@
 - Slice 45 in-app alert notifications add durable `alert_notifications`, notification creation from new unsuppressed alerts, authenticated list/mark-read APIs, and a compact notification panel on `/alerts`.
 - Slice 46 user and organization administration adds organization-scoped user management, role changes, active/inactive status, selected vehicle-group access claims, admin password reset with temporary passwords, self-service `/account` password change, `/organization` settings, related APIs, and inactive-user sign-out enforcement.
 - Slice 47 dashboard summary foundation adds authenticated `GET /api/dashboard/summary`, current organization and vehicle-group authorization, fleet/trip/alert/distance/idle/utilization/active-driver metrics, fleet status counts, source drill-through links, and maintenance placeholders for later Phase 5 slices.
+- Slice 48 dashboard UI adds protected `/dashboard`, primary navigation, vehicle group/date filters, dashboard metric cards, fleet status counts, trip/alert/maintenance summary panels, and drill-through links sourced from `DashboardSummaryDto`.
+- Slice 48 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings, focused `dotnet test tests\Fleety.E2E.Tests\Fleety.E2E.Tests.csproj --filter RegistryPagesTests` passes 32/32, and full `dotnet test Fleety.slnx --no-build` passes 479/479 tests.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 execution target is Slice 48 dashboard UI and drill-through.
+- Next Phase 5 execution target is Slice 49 maintenance domain and plan APIs.
 
 ## Open Decisions
 
