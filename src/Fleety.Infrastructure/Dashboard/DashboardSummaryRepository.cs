@@ -2,6 +2,7 @@ using Fleety.Application.Dashboard;
 using Fleety.Domain.Alerts;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
 using Fleety.Infrastructure.Persistence;
@@ -19,6 +20,8 @@ public sealed class DashboardSummaryRepository(FleetyDbContext dbContext) : IDas
         var vehicleIds = vehicles.Select(vehicle => vehicle.VehicleId).ToHashSet();
         var trips = await ListTripRowsAsync(query, vehicleIds, cancellationToken);
         var alerts = await ListAlertRowsAsync(query, vehicleIds, cancellationToken);
+        var vehicleGroupIds = vehicles.Select(vehicle => vehicle.VehicleGroupId).ToHashSet();
+        var maintenanceDue = await CountDueMaintenanceRecordsAsync(query, vehicleGroupIds, cancellationToken);
         var activeDriverCount = await CountActiveDriversAsync(query, vehicleIds, cancellationToken);
 
         var activeTrips = trips.Count(trip => trip.Status == TripStatuses.Active);
@@ -43,12 +46,12 @@ public sealed class DashboardSummaryRepository(FleetyDbContext dbContext) : IDas
                 new DashboardMetricDto("idleTime", "Idle time", (decimal)Math.Round(idleSeconds, 2), "seconds", ReportsLink(query)),
                 new DashboardMetricDto("utilization", "Utilization", (decimal)utilizationPercent, "percent", ReportsLink(query)),
                 new DashboardMetricDto("activeDrivers", "Active drivers", activeDriverCount, "count", ReportsLink(query)),
-                new DashboardMetricDto("maintenanceDue", "Maintenance due", 0, "count", "/maintenance")
+                new DashboardMetricDto("maintenanceDue", "Maintenance due", maintenanceDue, "count", MaintenanceLink(query))
             ],
             BuildStatusCounts(vehicles),
             new DashboardTripSummaryDto(activeTrips, completedTrips, distanceMeters, utilizationPercent, TripsLink(query)),
             new DashboardAlertSummaryDto(openAlerts, acknowledgedAlerts, escalatedAlerts, AlertsLink(query)),
-            new DashboardMaintenanceSummaryDto(DueCount: 0, UnavailableVehicleCount: 0, "/maintenance"));
+            new DashboardMaintenanceSummaryDto(maintenanceDue, UnavailableVehicleCount: 0, MaintenanceLink(query)));
     }
 
     private async Task<IReadOnlyCollection<DashboardVehicleRow>> ListVehicleRowsAsync(
@@ -159,6 +162,31 @@ public sealed class DashboardSummaryRepository(FleetyDbContext dbContext) : IDas
             .CountAsync(cancellationToken);
     }
 
+    private async Task<int> CountDueMaintenanceRecordsAsync(
+        DashboardSummaryQuery query,
+        IReadOnlySet<Guid> vehicleGroupIds,
+        CancellationToken cancellationToken)
+    {
+        if (vehicleGroupIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var organizationId = new OrganizationId(query.OrganizationId);
+        var records = await dbContext.MaintenanceRecords
+            .Where(record =>
+                record.OrganizationId == organizationId
+                && record.Status == MaintenanceRecordStatuses.Scheduled)
+            .Select(record => new DashboardMaintenanceRecordRow(
+                record.VehicleGroupId.Value,
+                record.ScheduledAt))
+            .ToArrayAsync(cancellationToken);
+
+        return records.Count(record =>
+            record.ScheduledAt <= query.EvaluatedAt
+            && vehicleGroupIds.Contains(record.VehicleGroupId));
+    }
+
     private static IReadOnlyCollection<DashboardStatusCountDto> BuildStatusCounts(
         IReadOnlyCollection<DashboardVehicleRow> vehicles) =>
         vehicles
@@ -187,6 +215,11 @@ public sealed class DashboardSummaryRepository(FleetyDbContext dbContext) : IDas
         query.VehicleGroupId is null
             ? "/alerts?status=open"
             : $"/alerts?status=open&vehicleGroupId={query.VehicleGroupId.Value:D}";
+
+    private static string MaintenanceLink(DashboardSummaryQuery query) =>
+        query.VehicleGroupId is null
+            ? "/maintenance"
+            : $"/maintenance?vehicleGroupId={query.VehicleGroupId.Value:D}";
 
     private static string ReportsLink(DashboardSummaryQuery query) =>
         WithPeriod("/reports", query);
@@ -217,6 +250,10 @@ public sealed class DashboardSummaryRepository(FleetyDbContext dbContext) : IDas
         Guid VehicleGroupId,
         string Status,
         DateTimeOffset? StatusChangedAt);
+
+    private sealed record DashboardMaintenanceRecordRow(
+        Guid VehicleGroupId,
+        DateTimeOffset ScheduledAt);
 
     private sealed record DashboardTripRow(
         Guid VehicleId,

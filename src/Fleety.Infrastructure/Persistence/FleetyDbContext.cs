@@ -69,6 +69,8 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
     public DbSet<MaintenancePlanVehicleGroupAssignment> MaintenancePlanVehicleGroupAssignments =>
         Set<MaintenancePlanVehicleGroupAssignment>();
 
+    public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -1211,6 +1213,12 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
             builder.Property(plan => plan.IntervalEngineHours)
                 .HasPrecision(18, 2);
 
+            builder.Property(plan => plan.NextDueOdometerMeters)
+                .HasPrecision(18, 2);
+
+            builder.Property(plan => plan.NextDueEngineHours)
+                .HasPrecision(18, 2);
+
             builder.Property(plan => plan.Status)
                 .HasMaxLength(MaintenancePlan.StatusMaxLength)
                 .IsRequired();
@@ -1257,6 +1265,94 @@ public sealed class FleetyDbContext(DbContextOptions<FleetyDbContext> options)
                     value => new VehicleGroupId(value));
 
             builder.HasIndex(assignment => assignment.VehicleGroupId);
+        });
+
+        modelBuilder.Entity<MaintenanceRecord>(builder =>
+        {
+            builder.ToTable("maintenance_records");
+
+            builder.HasKey(record => record.Id);
+
+            builder.Property(record => record.Id)
+                .HasConversion(
+                    maintenanceRecordId => maintenanceRecordId.Value,
+                    value => new MaintenanceRecordId(value));
+
+            builder.Property(record => record.OrganizationId)
+                .HasConversion(
+                    organizationId => organizationId.Value,
+                    value => new OrganizationId(value));
+
+            builder.Property(record => record.MaintenancePlanId)
+                .HasConversion(
+                    maintenancePlanId => maintenancePlanId.Value,
+                    value => new MaintenancePlanId(value));
+
+            builder.Property(record => record.VehicleId)
+                .HasConversion(
+                    vehicleId => vehicleId.Value,
+                    value => new VehicleId(value));
+
+            builder.Property(record => record.VehicleGroupId)
+                .HasConversion(
+                    vehicleGroupId => vehicleGroupId.Value,
+                    value => new VehicleGroupId(value));
+
+            builder.Property(record => record.CompletedOdometerMeters)
+                .HasPrecision(18, 2);
+
+            builder.Property(record => record.CompletedEngineHours)
+                .HasPrecision(18, 2);
+
+            builder.Property(record => record.CostAmount)
+                .HasPrecision(18, 2);
+
+            builder.Property(record => record.Notes)
+                .HasMaxLength(MaintenanceRecord.NotesMaxLength);
+
+            builder.Property(record => record.Status)
+                .HasMaxLength(MaintenanceRecord.StatusMaxLength)
+                .IsRequired();
+
+            builder.HasIndex(record => new
+            {
+                record.OrganizationId,
+                record.Status,
+                record.ScheduledAt
+            });
+
+            builder.HasIndex(record => new
+            {
+                record.OrganizationId,
+                record.VehicleGroupId,
+                record.Status
+            });
+
+            builder.HasIndex(record => new
+            {
+                record.OrganizationId,
+                record.MaintenancePlanId
+            });
+
+            builder.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(record => record.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne<MaintenancePlan>()
+                .WithMany()
+                .HasForeignKey(record => record.MaintenancePlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne<Vehicle>()
+                .WithMany()
+                .HasForeignKey(record => record.VehicleId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne<VehicleGroup>()
+                .WithMany()
+                .HasForeignKey(record => record.VehicleGroupId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

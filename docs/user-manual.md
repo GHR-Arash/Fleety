@@ -17,6 +17,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Reports UI
 - Dashboard UI and summary API
 - Maintenance plan APIs
+- Maintenance record APIs
 - Vehicle activity CSV export
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
@@ -268,7 +269,7 @@ Optional filters:
 - `from`
 - `to`
 
-The response includes fleet metrics, status counts, trip summary, alert summary, maintenance placeholders, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
+The response includes fleet metrics, status counts, trip summary, alert summary, maintenance due count, and links back to source pages. Results are limited to the signed-in user's organization and allowed vehicle groups.
 
 ## Maintenance Plans
 
@@ -283,6 +284,22 @@ Maintenance plan endpoints require a signed-in user:
 Maintenance plans are assigned to vehicle groups and can define calendar, odometer, and engine-hour intervals. At least one interval is required. Status changes support active, inactive, and archived plans.
 
 Use `maintenance-plans.http` for local request examples.
+
+## Maintenance Records
+
+Maintenance record endpoints require a signed-in user:
+
+- `GET /api/maintenance-records`
+- `POST /api/maintenance-records`
+- `GET /api/maintenance-records/{maintenanceRecordId}`
+- `POST /api/maintenance-records/{maintenanceRecordId}/complete`
+- `POST /api/maintenance-records/{maintenanceRecordId}/cancel`
+
+Maintenance records schedule work against an active vehicle and an active maintenance plan assigned to that vehicle's group. Records can be scheduled, completed, or cancelled.
+
+Completion captures service timestamp, optional odometer meters, optional engine hours, optional cost, and notes. Completing a record advances the linked maintenance plan's next-due date, odometer, and engine-hour markers when the plan has matching intervals and the completion includes matching readings.
+
+Use `maintenance-records.http` for local request examples.
 
 ## Geofence Management UI
 
@@ -474,4 +491,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, and maintenance
+- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance UI, maintenance exports, automatic maintenance due generation, and vehicle unavailable workflows

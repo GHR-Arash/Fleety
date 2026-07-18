@@ -220,6 +220,14 @@
 - Authenticated `/api/maintenance-plans` endpoints support list, detail, create, update, and status changes. Reads/writes enforce organization and vehicle-group authorization.
 - `maintenance-plans.http` documents the new request surface for local manual API checks.
 - Slice 49 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and full `dotnet test Fleety.slnx --no-build` passes 503/503 tests.
+- Slice 50 maintenance records and completion are implemented.
+- Maintenance records are organization-scoped, tied to vehicles, plans, and event-time vehicle groups, and support scheduled, completed, and cancelled states.
+- Completed records store service time, optional odometer, optional engine hours, optional cost, and notes.
+- Completing a record advances the linked plan's next-due date, odometer, and engine-hour markers when matching intervals and readings exist.
+- `AddMaintenanceRecords` migration adds `fleety.maintenance_records` and next-due columns on `fleety.maintenance_plans`.
+- Authenticated `/api/maintenance-records` endpoints support list, detail, create, complete, and cancel. Reads/actions enforce organization and vehicle-group authorization.
+- Dashboard maintenance due count now uses scheduled maintenance records due at the evaluated time.
+- `maintenance-records.http` documents the new request surface for local manual API checks.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -228,8 +236,8 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Slice 50: maintenance records and completion.
-2. Slice 51: maintenance UI.
+1. Slice 51: maintenance UI.
+2. Later: maintenance exports, vehicle unavailable workflows, and automatic due generation.
 
 ## Phase 1 Non-Goals
 

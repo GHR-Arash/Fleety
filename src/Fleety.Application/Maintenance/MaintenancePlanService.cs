@@ -236,6 +236,9 @@ public sealed class MaintenancePlanService(
             maintenancePlan.IntervalDays,
             maintenancePlan.IntervalOdometerMeters,
             maintenancePlan.IntervalEngineHours,
+            maintenancePlan.NextDueAt,
+            maintenancePlan.NextDueOdometerMeters,
+            maintenancePlan.NextDueEngineHours,
             maintenancePlan.Status,
             maintenancePlan.VehicleGroupAssignments
                 .Select(assignment => assignment.VehicleGroupId.Value)

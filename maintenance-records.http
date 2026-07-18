@@ -1,0 +1,41 @@
+@baseUrl = http://127.0.0.1:5128
+@maintenancePlanId = 00000000-0000-0000-0000-000000000000
+@maintenanceRecordId = 00000000-0000-0000-0000-000000000000
+@vehicleId = 00000000-0000-0000-0000-000000000000
+
+### List maintenance records
+GET {{baseUrl}}/api/maintenance-records
+
+### Get maintenance record
+GET {{baseUrl}}/api/maintenance-records/{{maintenanceRecordId}}
+
+### Schedule maintenance
+POST {{baseUrl}}/api/maintenance-records
+Content-Type: application/json
+
+{
+  "maintenancePlanId": "{{maintenancePlanId}}",
+  "vehicleId": "{{vehicleId}}",
+  "scheduledAt": "2026-07-18T08:00:00+00:00",
+  "notes": "Quarterly service appointment"
+}
+
+### Complete maintenance
+POST {{baseUrl}}/api/maintenance-records/{{maintenanceRecordId}}/complete
+Content-Type: application/json
+
+{
+  "completedAt": "2026-07-18T10:30:00+00:00",
+  "completedOdometerMeters": 125000000,
+  "completedEngineHours": 4520.5,
+  "costAmount": 850.00,
+  "notes": "Oil, filters, and inspection completed"
+}
+
+### Cancel maintenance
+POST {{baseUrl}}/api/maintenance-records/{{maintenanceRecordId}}/cancel
+Content-Type: application/json
+
+{
+  "notes": "Vehicle unavailable for service window"
+}

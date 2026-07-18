@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVehicleActivityReportRepository, VehicleActivityReportRepository>();
         services.AddScoped<IDashboardSummaryRepository, DashboardSummaryRepository>();
         services.AddScoped<IMaintenancePlanRepository, MaintenancePlanRepository>();
+        services.AddScoped<IMaintenanceRecordRepository, MaintenanceRecordRepository>();
         services.AddScoped<IGeofenceRepository, GeofenceRepository>();
         services.AddScoped<IGeofenceProcessingRepository, GeofenceProcessingRepository>();
         services.AddScoped<IGeofenceEventHistoryRepository, GeofenceEventHistoryRepository>();

@@ -64,6 +64,12 @@ public sealed class MaintenancePlan
 
     public decimal? IntervalEngineHours { get; private set; }
 
+    public DateTimeOffset? NextDueAt { get; private set; }
+
+    public decimal? NextDueOdometerMeters { get; private set; }
+
+    public decimal? NextDueEngineHours { get; private set; }
+
     public string Status { get; private set; } = MaintenancePlanStatuses.Active;
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -125,6 +131,37 @@ public sealed class MaintenancePlan
         }
 
         Status = status;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// Advances due markers from a completed maintenance record using the plan intervals.
+    /// </summary>
+    public void AdvanceAfterCompletion(
+        DateTimeOffset completedAt,
+        decimal? completedOdometerMeters,
+        decimal? completedEngineHours)
+    {
+        if (IsArchived)
+        {
+            throw new InvalidOperationException("Archived maintenance plans cannot advance intervals.");
+        }
+
+        if (IntervalDays is not null)
+        {
+            NextDueAt = completedAt.AddDays(IntervalDays.Value);
+        }
+
+        if (IntervalOdometerMeters is not null && completedOdometerMeters is not null)
+        {
+            NextDueOdometerMeters = completedOdometerMeters.Value + IntervalOdometerMeters.Value;
+        }
+
+        if (IntervalEngineHours is not null && completedEngineHours is not null)
+        {
+            NextDueEngineHours = completedEngineHours.Value + IntervalEngineHours.Value;
+        }
+
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 

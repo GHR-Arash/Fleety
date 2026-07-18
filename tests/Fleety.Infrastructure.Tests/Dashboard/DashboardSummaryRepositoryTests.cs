@@ -2,6 +2,7 @@ using Fleety.Application.Dashboard;
 using Fleety.Domain.Alerts;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Fleety.Domain.Organizations;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
@@ -30,6 +31,23 @@ public sealed class DashboardSummaryRepositoryTests
         var idleState = new LatestVehicleState(idleTelemetry, LatestVehicleStateStatuses.Idle, now);
         var activeTrip = NewTrip(organizationId, movingVehicle.Id, now.AddHours(-1), now.AddMinutes(-10), complete: false);
         var completedTrip = NewTrip(organizationId, idleVehicle.Id, now.AddHours(-3), now.AddHours(-2), complete: true);
+        var maintenancePlan = new MaintenancePlan(
+            MaintenancePlanId.New(),
+            organizationId,
+            "Oil service",
+            null,
+            180,
+            null,
+            null,
+            [group.Id]);
+        var dueMaintenance = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            maintenancePlan.Id,
+            movingVehicle.Id,
+            group.Id,
+            now.AddHours(-2),
+            "Due service");
         var alert = new Alert(
             AlertId.New(),
             organizationId,
@@ -58,6 +76,8 @@ public sealed class DashboardSummaryRepositoryTests
             idleState,
             activeTrip,
             completedTrip,
+            maintenancePlan,
+            dueMaintenance,
             alert);
         await database.Context.SaveChangesAsync();
 
@@ -69,12 +89,14 @@ public sealed class DashboardSummaryRepositoryTests
         Assert.Equal(1, Metric(result, "activeTrips"));
         Assert.Equal(1, Metric(result, "openAlerts"));
         Assert.Equal(1, Metric(result, "activeDrivers"));
+        Assert.Equal(1, Metric(result, "maintenanceDue"));
         Assert.Equal(50, Metric(result, "utilization"));
         Assert.Equal(1800, Metric(result, "idleTime"));
         Assert.Equal(1, result.Trips.ActiveTrips);
         Assert.Equal(1, result.Trips.CompletedTrips);
         Assert.Equal(1, result.Alerts.OpenAlerts);
         Assert.Equal(1, result.Alerts.EscalatedAlerts);
+        Assert.Equal(1, result.Maintenance.DueCount);
         Assert.Contains(result.FleetStatus, status => status.Status == LatestVehicleStateStatuses.Moving && status.Count == 1);
         Assert.Contains(result.FleetStatus, status => status.Status == LatestVehicleStateStatuses.Idle && status.Count == 1);
     }

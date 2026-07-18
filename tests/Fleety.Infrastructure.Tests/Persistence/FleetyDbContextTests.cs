@@ -250,6 +250,9 @@ public sealed class FleetyDbContextTests
         Assert.NotNull(entityType);
         Assert.NotNull(entityType.FindProperty("OrganizationId"));
         Assert.NotNull(entityType.FindProperty("IntervalOdometerMeters"));
+        Assert.NotNull(entityType.FindProperty("NextDueAt"));
+        Assert.NotNull(entityType.FindProperty("NextDueOdometerMeters"));
+        Assert.NotNull(entityType.FindProperty("NextDueEngineHours"));
         Assert.NotNull(entityType.FindNavigation("VehicleGroupAssignments"));
         Assert.Contains(entityType.GetIndexes(), index =>
             index.Properties.Select(property => property.Name)
@@ -258,5 +261,40 @@ public sealed class FleetyDbContextTests
         Assert.Contains(assignmentType.GetKeys(), key =>
             key.Properties.Select(property => property.Name)
                 .SequenceEqual(["MaintenancePlanId", "VehicleGroupId"]));
+    }
+
+    [Fact]
+    public void Context_MapsMaintenanceRecords()
+    {
+        var options = new DbContextOptionsBuilder<FleetyDbContext>()
+            .UseNpgsql("Host=localhost;Database=fleety;Username=fleety;Password=fleety")
+            .Options;
+
+        using var context = new FleetyDbContext(options);
+
+        var entityType = context.Model.FindEntityType("Fleety.Domain.Maintenance.MaintenanceRecord");
+
+        Assert.NotNull(entityType);
+        Assert.NotNull(entityType.FindProperty("OrganizationId"));
+        Assert.NotNull(entityType.FindProperty("MaintenancePlanId"));
+        Assert.NotNull(entityType.FindProperty("VehicleId"));
+        Assert.NotNull(entityType.FindProperty("VehicleGroupId"));
+        Assert.NotNull(entityType.FindProperty("CompletedOdometerMeters"));
+        Assert.NotNull(entityType.FindProperty("CostAmount"));
+        Assert.Contains(entityType.GetIndexes(), index =>
+            index.Properties.Select(property => property.Name)
+                .SequenceEqual(["OrganizationId", "Status", "ScheduledAt"]));
+        Assert.Contains(entityType.GetIndexes(), index =>
+            index.Properties.Select(property => property.Name)
+                .SequenceEqual(["OrganizationId", "VehicleGroupId", "Status"]));
+        Assert.Contains(entityType.GetForeignKeys(), foreignKey =>
+            foreignKey.Properties.Select(property => property.Name)
+                .SequenceEqual(["MaintenancePlanId"]));
+        Assert.Contains(entityType.GetForeignKeys(), foreignKey =>
+            foreignKey.Properties.Select(property => property.Name)
+                .SequenceEqual(["VehicleId"]));
+        Assert.Contains(entityType.GetForeignKeys(), foreignKey =>
+            foreignKey.Properties.Select(property => property.Name)
+                .SequenceEqual(["VehicleGroupId"]));
     }
 }

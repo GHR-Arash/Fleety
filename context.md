@@ -166,8 +166,14 @@
 - Slice 49 maintenance plan foundation adds organization-scoped maintenance plans assigned to vehicle groups, calendar/odometer/engine-hour interval triggers, EF persistence/migration, authenticated `/api/maintenance-plans` list/detail/create/update/status endpoints, and a `maintenance-plans.http` request scratch file.
 - Maintenance plan reads/writes are organization-scoped and narrowed by vehicle-group claims when present.
 - Slice 49 verification passes: `dotnet build Fleety.slnx --no-restore` succeeds with 0 warnings and full `dotnet test Fleety.slnx --no-build` passes 503/503 tests.
+- Slice 50 maintenance records and completion add organization-scoped maintenance records tied to plans, vehicles, and event-time vehicle groups.
+- Maintenance record APIs exist at `/api/maintenance-records` for list, detail, create, complete, and cancel. Reads/actions are organization-scoped and narrowed by stored vehicle group when present.
+- Completed maintenance records store service timestamp, odometer, engine hours, cost, and notes. Completion advances linked plan next-due date, odometer, and engine-hour markers when matching intervals/readings exist.
+- `AddMaintenanceRecords` adds `fleety.maintenance_records` and next-due columns on `fleety.maintenance_plans`.
+- Dashboard maintenance due now counts scheduled maintenance records due at evaluation time.
+- `maintenance-records.http` documents local request examples.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 execution target is Slice 50 maintenance records and completion.
+- Next Phase 5 execution target is Slice 51 maintenance UI.
 
 ## Open Decisions
 

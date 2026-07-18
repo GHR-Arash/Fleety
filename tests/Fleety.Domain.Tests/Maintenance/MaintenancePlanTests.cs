@@ -111,6 +111,19 @@ public sealed class MaintenancePlanTests
         Assert.NotNull(plan.ArchivedAt);
     }
 
+    [Fact]
+    public void AdvanceAfterCompletion_SetsNextDueMarkersFromIntervals()
+    {
+        var completedAt = DateTimeOffset.UtcNow;
+        var plan = NewPlan(intervalDays: 180, intervalOdometerMeters: 10_000, intervalEngineHours: 250);
+
+        plan.AdvanceAfterCompletion(completedAt, 125_000, 450);
+
+        Assert.Equal(completedAt.AddDays(180), plan.NextDueAt);
+        Assert.Equal(135_000, plan.NextDueOdometerMeters);
+        Assert.Equal(700, plan.NextDueEngineHours);
+    }
+
     private static MaintenancePlan NewPlan(
         VehicleGroupId? vehicleGroupId = null,
         string name = "Oil service",
