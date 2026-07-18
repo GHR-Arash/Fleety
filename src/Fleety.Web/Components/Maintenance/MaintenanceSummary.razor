@@ -1,0 +1,29 @@
+@using Fleety.Application.Maintenance
+@using Fleety.Domain.Maintenance
+
+<section class="dashboard-metrics" data-testid="maintenance-summary">
+    <div class="dashboard-metric-card">
+        <span>Plans</span>
+        <strong>@PlansCount</strong>
+    </div>
+    <div class="dashboard-metric-card">
+        <span>Scheduled</span>
+        <strong>@Records.Count(record => record.Status == MaintenanceRecordStatuses.Scheduled)</strong>
+    </div>
+    <div class="dashboard-metric-card">
+        <span>Completed</span>
+        <strong>@Records.Count(record => record.Status == MaintenanceRecordStatuses.Completed)</strong>
+    </div>
+    <div class="dashboard-metric-card">
+        <span>Due now</span>
+        <strong>@Records.Count(record => record.Status == MaintenanceRecordStatuses.Scheduled && record.ScheduledAt <= DateTimeOffset.UtcNow)</strong>
+    </div>
+</section>
+
+@code {
+    [Parameter]
+    public int PlansCount { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<MaintenanceRecordDto> Records { get; set; } = [];
+}

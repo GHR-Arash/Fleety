@@ -1,0 +1,57 @@
+@using Fleety.Application.Maintenance
+
+@if (Record is not null)
+{
+    <section class="panel maintenance-complete-panel" data-testid="maintenance-complete-panel">
+        <div class="panel-title-row">
+            <h2>Complete Maintenance</h2>
+            <button class="secondary-button" type="button" @onclick="OnCancel">Cancel</button>
+        </div>
+        <EditForm Model="Form" OnValidSubmit="OnSubmit" FormName="maintenance-record-complete">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <div class="form-grid">
+                <label class="field">
+                    <span>Completed date</span>
+                    <InputDate class="input" @bind-Value="Form.CompletedDate" data-testid="maintenance-completed-date-input" />
+                </label>
+                <label class="field">
+                    <span>Odometer meters</span>
+                    <InputNumber class="input" @bind-Value="Form.CompletedOdometerMeters" data-testid="maintenance-completed-odometer-input" />
+                </label>
+                <label class="field">
+                    <span>Engine hours</span>
+                    <InputNumber class="input" @bind-Value="Form.CompletedEngineHours" data-testid="maintenance-completed-engine-hours-input" />
+                </label>
+                <label class="field">
+                    <span>Cost</span>
+                    <InputNumber class="input" @bind-Value="Form.CostAmount" data-testid="maintenance-completed-cost-input" />
+                </label>
+            </div>
+            <label class="field">
+                <span>Completion notes</span>
+                <InputTextArea class="input" @bind-Value="Form.Notes" data-testid="maintenance-completed-notes-input" />
+            </label>
+
+            <button class="primary-button" type="submit" disabled="@IsSaving">Complete</button>
+        </EditForm>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public MaintenanceRecordDto? Record { get; set; }
+
+    [Parameter, EditorRequired]
+    public MaintenanceCompletionForm Form { get; set; } = default!;
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public EventCallback OnSubmit { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+}

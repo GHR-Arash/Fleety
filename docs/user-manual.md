@@ -18,6 +18,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Dashboard UI and summary API
 - Maintenance plan APIs
 - Maintenance record APIs
+- Maintenance UI
 - Vehicle activity CSV export
 - Geofence management UI and APIs
 - Debounced geofence event history UI, APIs, and CSV export
@@ -287,6 +288,17 @@ Use `maintenance-plans.http` for local request examples.
 
 ## Maintenance Records
 
+Use `/maintenance` in the browser to manage maintenance plans and service records.
+
+The page supports:
+
+- Vehicle group and record status filters
+- Plan create, edit, activate, deactivate, and archive controls
+- Record scheduling for active vehicles and active plans
+- Scheduled-record complete and cancel actions
+- Summary counts for plans, scheduled records, completed records, and due records
+- Plan intervals, next-due markers, assigned groups, record readings, cost, notes, and status display
+
 Maintenance record endpoints require a signed-in user:
 
 - `GET /api/maintenance-records`
@@ -491,4 +503,4 @@ The browser live tracking page connects to this hub after sign-in and subscribes
 
 ## Not Implemented Yet
 
-- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance UI, maintenance exports, automatic maintenance due generation, and vehicle unavailable workflows
+- Email/SMS/webhook notifications, automatic escalation policies, direct vehicle-level geofence assignment, advanced polygon editing tools, distance-based geofence hysteresis buffers, maintenance exports, automatic maintenance due generation, and vehicle unavailable workflows

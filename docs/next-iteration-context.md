@@ -228,6 +228,10 @@
 - Authenticated `/api/maintenance-records` endpoints support list, detail, create, complete, and cancel. Reads/actions enforce organization and vehicle-group authorization.
 - Dashboard maintenance due count now uses scheduled maintenance records due at the evaluated time.
 - `maintenance-records.http` documents the new request surface for local manual API checks.
+- Slice 51 maintenance UI is implemented.
+- Protected `/maintenance` loads vehicle groups, active vehicles, maintenance plans, and maintenance records through application services.
+- The maintenance page shows summary counts, vehicle-group/status filters, plan create/edit/status/archive controls, record scheduling, and scheduled-record complete/cancel actions.
+- Plan rows show intervals, next-due markers, assigned groups, and status. Record rows show vehicle, plan, stored vehicle group, schedule/completion dates, readings, cost, notes, and status.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -236,8 +240,7 @@
 
 Phase 5 should continue with maintenance workflows:
 
-1. Slice 51: maintenance UI.
-2. Later: maintenance exports, vehicle unavailable workflows, and automatic due generation.
+1. Later: maintenance exports, vehicle unavailable workflows, and automatic due generation.
 
 ## Phase 1 Non-Goals
 

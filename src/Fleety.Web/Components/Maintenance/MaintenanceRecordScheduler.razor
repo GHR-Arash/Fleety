@@ -1,0 +1,61 @@
+@using Fleety.Application.Fleet
+@using Fleety.Application.Maintenance
+
+<div class="panel">
+    <div class="panel-title-row">
+        <h2>Schedule Record</h2>
+    </div>
+
+    <EditForm Model="Form" OnValidSubmit="OnSubmit" FormName="maintenance-record-schedule">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <label class="field">
+            <span>Plan</span>
+            <InputSelect class="input" @bind-Value="Form.MaintenancePlanId" data-testid="maintenance-record-plan-input">
+                <option value="">Select plan</option>
+                @foreach (var plan in ActivePlans)
+                {
+                    <option value="@plan.Id">@plan.Name</option>
+                }
+            </InputSelect>
+        </label>
+        <label class="field">
+            <span>Vehicle</span>
+            <InputSelect class="input" @bind-Value="Form.VehicleId" data-testid="maintenance-record-vehicle-input">
+                <option value="">Select vehicle</option>
+                @foreach (var vehicle in Vehicles)
+                {
+                    <option value="@vehicle.Id">@vehicle.PlateNumber</option>
+                }
+            </InputSelect>
+        </label>
+        <label class="field">
+            <span>Scheduled date</span>
+            <InputDate class="input" @bind-Value="Form.ScheduledDate" data-testid="maintenance-record-date-input" />
+        </label>
+        <label class="field">
+            <span>Notes</span>
+            <InputTextArea class="input" @bind-Value="Form.Notes" data-testid="maintenance-record-notes-input" />
+        </label>
+
+        <button class="primary-button" type="submit" disabled="@IsSaving">Schedule</button>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MaintenanceRecordForm Form { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyCollection<MaintenancePlanDto> ActivePlans { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleDto> Vehicles { get; set; } = [];
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public EventCallback OnSubmit { get; set; }
+}

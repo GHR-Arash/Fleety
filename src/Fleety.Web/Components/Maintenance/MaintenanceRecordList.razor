@@ -1,0 +1,76 @@
+@using Fleety.Application.Fleet
+@using Fleety.Application.Maintenance
+@using Fleety.Domain.Maintenance
+
+<div class="panel">
+    <div class="panel-title-row">
+        <h2>Records</h2>
+        <span class="count">@Records.Count</span>
+    </div>
+
+    @if (IsLoading)
+    {
+        <p class="empty-text">Loading maintenance records.</p>
+    }
+    else if (Records.Count == 0)
+    {
+        <p class="empty-text">No maintenance records match the selected filters.</p>
+    }
+    else
+    {
+        <div class="data-list" data-testid="maintenance-records-list">
+            @foreach (var record in Records)
+            {
+                <article class="list-row" @key="record.Id" data-testid="maintenance-record-row">
+                    <div class="row-main">
+                        <strong>@MaintenanceUiFormat.VehicleName(record.VehicleId, Vehicles)</strong>
+                        <p>@MaintenanceUiFormat.PlanName(record.MaintenancePlanId, Plans) - @MaintenanceUiFormat.GroupName(record.VehicleGroupId, VehicleGroups)</p>
+                        <p>Scheduled @MaintenanceUiFormat.FormatDate(record.ScheduledAt)</p>
+                        @if (record.CompletedAt is not null)
+                        {
+                            <p>Completed @MaintenanceUiFormat.FormatDate(record.CompletedAt.Value) - @MaintenanceUiFormat.ReadingSummary(record)</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(record.Notes))
+                        {
+                            <p>@record.Notes</p>
+                        }
+                    </div>
+                    <div class="row-actions">
+                        <span class="status-pill @MaintenanceUiFormat.StatusClass(record.Status)">@record.Status</span>
+                        @if (record.Status == MaintenanceRecordStatuses.Scheduled)
+                        {
+                            <button class="secondary-button" type="button" @onclick="() => OnComplete.InvokeAsync(record)">Complete</button>
+                            <button class="danger-button" type="button" disabled="@IsSaving" @onclick="() => OnCancel.InvokeAsync(record.Id)">Cancel</button>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<MaintenanceRecordDto> Records { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<MaintenancePlanDto> Plans { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleDto> Vehicles { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleGroupDto> VehicleGroups { get; set; } = [];
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenanceRecordDto> OnComplete { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnCancel { get; set; }
+}

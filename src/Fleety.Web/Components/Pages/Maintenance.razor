@@ -1,0 +1,415 @@
+@page "/maintenance"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Fleety.Application.Common
+@using Fleety.Application.Fleet
+@using Fleety.Application.Maintenance
+@using Fleety.Domain.Maintenance
+@inject MaintenancePlanService MaintenancePlanService
+@inject MaintenanceRecordService MaintenanceRecordService
+@inject VehicleGroupService VehicleGroupService
+@inject VehicleService VehicleService
+
+<PageTitle>Maintenance</PageTitle>
+
+<main class="app-shell">
+    <section class="page-header">
+        <div>
+            <h1>Maintenance</h1>
+            <p>Manage preventive plans and service records for authorized vehicles.</p>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="form-error">@errorMessage</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(successMessage))
+    {
+        <p class="form-success">@successMessage</p>
+    }
+
+    <MaintenanceSummary PlansCount="maintenancePlans.Count" Records="maintenanceRecords" />
+
+    <MaintenanceFilters VehicleGroups="vehicleGroups"
+                        VehicleGroupIdText="filterVehicleGroupIdText"
+                        VehicleGroupIdTextChanged="SetFilterVehicleGroupId"
+                        RecordStatus="filterRecordStatus"
+                        RecordStatusChanged="SetFilterRecordStatus"
+                        OnReset="ClearFilters" />
+
+    <section class="maintenance-layout">
+        <MaintenancePlanEditor Form="planForm"
+                               VehicleGroups="vehicleGroups"
+                               EditingPlanId="editingPlanId"
+                               IsSaving="isSaving"
+                               OnSubmit="SavePlanAsync"
+                               OnCancel="ResetPlanForm"
+                               OnGroupToggled="TogglePlanVehicleGroup" />
+
+        <MaintenanceRecordScheduler Form="recordForm"
+                                    ActivePlans="SchedulablePlans"
+                                    Vehicles="FilteredVehicles"
+                                    IsSaving="isSaving"
+                                    OnSubmit="ScheduleRecordAsync" />
+    </section>
+
+    <section class="maintenance-grid">
+        <MaintenancePlanList Plans="FilteredPlans"
+                             VehicleGroups="vehicleGroups"
+                             IsLoading="isLoading"
+                             IsSaving="isSaving"
+                             OnEdit="EditPlan"
+                             OnToggleStatus="TogglePlanStatusAsync"
+                             OnArchive="ArchivePlanAsync" />
+
+        <MaintenanceRecordList Records="FilteredRecords"
+                               Plans="maintenancePlans"
+                               Vehicles="vehicles"
+                               VehicleGroups="vehicleGroups"
+                               IsLoading="isLoading"
+                               IsSaving="isSaving"
+                               OnComplete="StartCompleteRecord"
+                               OnCancel="CancelRecordAsync" />
+    </section>
+
+    <MaintenanceCompletionPanel Record="completingRecord"
+                                Form="completionForm"
+                                IsSaving="isSaving"
+                                OnSubmit="CompleteRecordAsync"
+                                OnCancel="ResetCompletionForm" />
+</main>
+
+@code {
+    private readonly MaintenancePlanForm planForm = new();
+    private readonly MaintenanceRecordForm recordForm = new();
+    private readonly MaintenanceCompletionForm completionForm = new();
+    private List<MaintenancePlanDto> maintenancePlans = [];
+    private List<MaintenanceRecordDto> maintenanceRecords = [];
+    private List<VehicleGroupDto> vehicleGroups = [];
+    private List<VehicleDto> vehicles = [];
+    private Guid? editingPlanId;
+    private MaintenanceRecordDto? completingRecord;
+    private string? filterVehicleGroupIdText;
+    private string? filterRecordStatus;
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+    private string? successMessage;
+
+    private Guid? FilterVehicleGroupId => ParseGuid(filterVehicleGroupIdText);
+
+    private Guid? SelectedVehicleGroupForScheduling =>
+        recordForm.VehicleId is Guid vehicleId
+            ? vehicles.FirstOrDefault(vehicle => vehicle.Id == vehicleId)?.VehicleGroupId
+            : FilterVehicleGroupId;
+
+    private IReadOnlyList<MaintenancePlanDto> FilteredPlans => maintenancePlans
+        .Where(plan => FilterVehicleGroupId is null || plan.VehicleGroupIds.Contains(FilterVehicleGroupId.Value))
+        .OrderBy(plan => plan.Name, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private IReadOnlyList<MaintenancePlanDto> ActivePlans => maintenancePlans
+        .Where(plan => plan.Status == MaintenancePlanStatuses.Active)
+        .OrderBy(plan => plan.Name, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private IReadOnlyList<MaintenancePlanDto> SchedulablePlans => ActivePlans
+        .Where(plan => SelectedVehicleGroupForScheduling is null || plan.VehicleGroupIds.Contains(SelectedVehicleGroupForScheduling.Value))
+        .ToArray();
+
+    private IReadOnlyList<VehicleDto> FilteredVehicles => vehicles
+        .Where(vehicle => FilterVehicleGroupId is null || vehicle.VehicleGroupId == FilterVehicleGroupId.Value)
+        .OrderBy(vehicle => vehicle.PlateNumber, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private IReadOnlyList<MaintenanceRecordDto> FilteredRecords => maintenanceRecords
+        .Where(record => FilterVehicleGroupId is null || record.VehicleGroupId == FilterVehicleGroupId.Value)
+        .Where(record => string.IsNullOrWhiteSpace(filterRecordStatus) || record.Status == filterRecordStatus)
+        .OrderByDescending(record => record.ScheduledAt)
+        .ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task SavePlanAsync()
+    {
+        if (vehicleGroups.Count == 0)
+        {
+            errorMessage = "At least one vehicle group is required.";
+            return;
+        }
+
+        await RunSaveAsync(async () =>
+        {
+            var result = editingPlanId is null
+                ? await MaintenancePlanService.CreateAsync(ToCreatePlanRequest())
+                : await MaintenancePlanService.UpdateAsync(ToUpdatePlanRequest(editingPlanId.Value));
+
+            if (!HandleResult(result, editingPlanId is null ? "Maintenance plan created." : "Maintenance plan updated."))
+            {
+                return;
+            }
+
+            ResetPlanForm();
+            await LoadAsync();
+        });
+    }
+
+    private async Task ScheduleRecordAsync()
+    {
+        await RunSaveAsync(async () =>
+        {
+            var result = await MaintenanceRecordService.CreateAsync(new(
+                recordForm.MaintenancePlanId!.Value,
+                recordForm.VehicleId!.Value,
+                MaintenanceUiFormat.ToDateTimeOffset(recordForm.ScheduledDate!.Value),
+                recordForm.Notes));
+
+            if (!HandleResult(result, "Maintenance record scheduled."))
+            {
+                return;
+            }
+
+            ResetRecordForm();
+            await LoadAsync();
+        });
+    }
+
+    private async Task CompleteRecordAsync()
+    {
+        if (completingRecord is null)
+        {
+            return;
+        }
+
+        await RunSaveAsync(async () =>
+        {
+            var result = await MaintenanceRecordService.CompleteAsync(new(
+                completingRecord.Id,
+                MaintenanceUiFormat.ToDateTimeOffset(completionForm.CompletedDate!.Value),
+                completionForm.CompletedOdometerMeters,
+                completionForm.CompletedEngineHours,
+                completionForm.CostAmount,
+                completionForm.Notes));
+
+            if (!HandleResult(result, "Maintenance record completed."))
+            {
+                return;
+            }
+
+            ResetCompletionForm();
+            await LoadAsync();
+        });
+    }
+
+    private async Task CancelRecordAsync(Guid maintenanceRecordId)
+    {
+        await RunSaveAsync(async () =>
+        {
+            var result = await MaintenanceRecordService.CancelAsync(new(
+                maintenanceRecordId,
+                "Cancelled from maintenance page."));
+
+            if (!HandleResult(result, "Maintenance record cancelled."))
+            {
+                return;
+            }
+
+            await LoadAsync();
+        });
+    }
+
+    private async Task TogglePlanStatusAsync(MaintenancePlanDto plan)
+    {
+        var nextStatus = plan.Status == MaintenancePlanStatuses.Active
+            ? MaintenancePlanStatuses.Inactive
+            : MaintenancePlanStatuses.Active;
+
+        await ChangePlanStatusAsync(plan.Id, nextStatus);
+    }
+
+    private Task ArchivePlanAsync(Guid planId) =>
+        ChangePlanStatusAsync(planId, MaintenancePlanStatuses.Archived);
+
+    private async Task ChangePlanStatusAsync(Guid planId, string status)
+    {
+        await RunSaveAsync(async () =>
+        {
+            var result = await MaintenancePlanService.ChangeStatusAsync(new(planId, status));
+            if (!HandleResult(result, "Maintenance plan status updated."))
+            {
+                return;
+            }
+
+            if (editingPlanId == planId)
+            {
+                ResetPlanForm();
+            }
+
+            await LoadAsync();
+        });
+    }
+
+    private async Task RunSaveAsync(Func<Task> action)
+    {
+        isSaving = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            await action();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Maintenance action failed: {exception.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        try
+        {
+            vehicleGroups = (await VehicleGroupService.ListAsync()).ToList();
+            vehicles = (await VehicleService.ListActiveAsync()).ToList();
+            maintenancePlans = (await MaintenancePlanService.ListAsync()).ToList();
+            maintenanceRecords = (await MaintenanceRecordService.ListAsync()).ToList();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Maintenance data could not be loaded: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private bool HandleResult<T>(ApplicationResult<T> result, string message)
+    {
+        if (!result.IsSuccess)
+        {
+            errorMessage = result.Error?.Message;
+            return false;
+        }
+
+        successMessage = message;
+        return true;
+    }
+
+    private void EditPlan(MaintenancePlanDto plan)
+    {
+        editingPlanId = plan.Id;
+        planForm.Name = plan.Name;
+        planForm.Description = plan.Description;
+        planForm.IntervalDays = plan.IntervalDays;
+        planForm.IntervalOdometerMeters = plan.IntervalOdometerMeters;
+        planForm.IntervalEngineHours = plan.IntervalEngineHours;
+        planForm.VehicleGroupIds.Clear();
+        foreach (var vehicleGroupId in plan.VehicleGroupIds)
+        {
+            planForm.VehicleGroupIds.Add(vehicleGroupId);
+        }
+
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void StartCompleteRecord(MaintenanceRecordDto record)
+    {
+        completingRecord = record;
+        completionForm.CompletedDate = DateTime.UtcNow.Date;
+        completionForm.CompletedOdometerMeters = null;
+        completionForm.CompletedEngineHours = null;
+        completionForm.CostAmount = null;
+        completionForm.Notes = null;
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void ResetPlanForm()
+    {
+        editingPlanId = null;
+        planForm.Name = string.Empty;
+        planForm.Description = null;
+        planForm.IntervalDays = null;
+        planForm.IntervalOdometerMeters = null;
+        planForm.IntervalEngineHours = null;
+        planForm.VehicleGroupIds.Clear();
+        errorMessage = null;
+    }
+
+    private void ResetRecordForm()
+    {
+        recordForm.MaintenancePlanId = null;
+        recordForm.VehicleId = null;
+        recordForm.ScheduledDate = DateTime.UtcNow.Date;
+        recordForm.Notes = null;
+    }
+
+    private void ResetCompletionForm()
+    {
+        completingRecord = null;
+        completionForm.CompletedDate = DateTime.UtcNow.Date;
+        completionForm.CompletedOdometerMeters = null;
+        completionForm.CompletedEngineHours = null;
+        completionForm.CostAmount = null;
+        completionForm.Notes = null;
+        errorMessage = null;
+    }
+
+    private void ClearFilters()
+    {
+        filterVehicleGroupIdText = null;
+        filterRecordStatus = null;
+    }
+
+    private void SetFilterVehicleGroupId(string? value) =>
+        filterVehicleGroupIdText = value;
+
+    private void SetFilterRecordStatus(string? value) =>
+        filterRecordStatus = value;
+
+    private void TogglePlanVehicleGroup(VehicleGroupToggle toggle)
+    {
+        if (toggle.IsSelected)
+        {
+            planForm.VehicleGroupIds.Add(toggle.VehicleGroupId);
+        }
+        else
+        {
+            planForm.VehicleGroupIds.Remove(toggle.VehicleGroupId);
+        }
+    }
+
+    private CreateMaintenancePlanRequest ToCreatePlanRequest() =>
+        new(
+            planForm.Name,
+            planForm.Description,
+            planForm.IntervalDays,
+            planForm.IntervalOdometerMeters,
+            planForm.IntervalEngineHours,
+            planForm.VehicleGroupIds.ToArray());
+
+    private UpdateMaintenancePlanRequest ToUpdatePlanRequest(Guid planId) =>
+        new(
+            planId,
+            planForm.Name,
+            planForm.Description,
+            planForm.IntervalDays,
+            planForm.IntervalOdometerMeters,
+            planForm.IntervalEngineHours,
+            planForm.VehicleGroupIds.ToArray());
+
+    private static Guid? ParseGuid(string? value) =>
+        Guid.TryParse(value, out var parsed) ? parsed : null;
+}

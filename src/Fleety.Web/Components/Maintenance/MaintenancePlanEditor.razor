@@ -1,0 +1,89 @@
+@using Fleety.Application.Fleet
+
+<div class="panel">
+    <div class="panel-title-row">
+        <h2>@(EditingPlanId is null ? "Create Plan" : "Edit Plan")</h2>
+        @if (EditingPlanId is not null)
+        {
+            <button class="secondary-button" type="button" @onclick="OnCancel">Cancel</button>
+        }
+    </div>
+
+    <EditForm Model="Form" OnValidSubmit="OnSubmit" FormName="maintenance-plan-management">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <label class="field">
+            <span>Name</span>
+            <InputText class="input" @bind-Value="Form.Name" data-testid="maintenance-plan-name-input" />
+        </label>
+        <label class="field">
+            <span>Description</span>
+            <InputTextArea class="input" @bind-Value="Form.Description" data-testid="maintenance-plan-description-input" />
+        </label>
+        <div class="form-grid">
+            <label class="field">
+                <span>Calendar days</span>
+                <InputNumber class="input" @bind-Value="Form.IntervalDays" data-testid="maintenance-plan-days-input" />
+            </label>
+            <label class="field">
+                <span>Odometer meters</span>
+                <InputNumber class="input" @bind-Value="Form.IntervalOdometerMeters" data-testid="maintenance-plan-odometer-input" />
+            </label>
+            <label class="field">
+                <span>Engine hours</span>
+                <InputNumber class="input" @bind-Value="Form.IntervalEngineHours" data-testid="maintenance-plan-engine-hours-input" />
+            </label>
+        </div>
+
+        <div class="field">
+            <span>Assigned vehicle groups</span>
+            @if (VehicleGroups.Count == 0)
+            {
+                <p class="empty-text">Create at least one vehicle group before creating a maintenance plan.</p>
+            }
+            else
+            {
+                <div class="data-list" data-testid="maintenance-plan-group-assignments">
+                    @foreach (var group in VehicleGroups)
+                    {
+                        <label class="list-row" @key="group.Id">
+                            <input type="checkbox"
+                                   checked="@Form.VehicleGroupIds.Contains(group.Id)"
+                                   @onchange="args => OnGroupToggled.InvokeAsync(new(group.Id, args.Value is true))"
+                                   data-testid="maintenance-plan-group-checkbox" />
+                            <span>@group.Name</span>
+                        </label>
+                    }
+                </div>
+            }
+        </div>
+
+        <button class="primary-button" type="submit" disabled="@IsSaving">
+            @(IsSaving ? "Saving" : EditingPlanId is null ? "Create" : "Update")
+        </button>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public MaintenancePlanForm Form { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleGroupDto> VehicleGroups { get; set; } = [];
+
+    [Parameter]
+    public Guid? EditingPlanId { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public EventCallback OnSubmit { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    [Parameter]
+    public EventCallback<VehicleGroupToggle> OnGroupToggled { get; set; }
+}

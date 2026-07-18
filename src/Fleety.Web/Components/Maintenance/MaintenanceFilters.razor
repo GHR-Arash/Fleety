@@ -1,0 +1,58 @@
+@using Fleety.Application.Fleet
+@using Fleety.Domain.Maintenance
+
+<section class="panel maintenance-filter-panel">
+    <div class="panel-title-row">
+        <h2>Filters</h2>
+    </div>
+    <div class="form-grid">
+        <label class="field">
+            <span>Vehicle group</span>
+            <select class="input" value="@VehicleGroupIdText" @onchange="OnGroupChanged" data-testid="maintenance-group-filter">
+                <option value="">All groups</option>
+                @foreach (var group in VehicleGroups)
+                {
+                    <option value="@group.Id">@group.Name</option>
+                }
+            </select>
+        </label>
+        <label class="field">
+            <span>Record status</span>
+            <select class="input" value="@RecordStatus" @onchange="OnStatusChanged" data-testid="maintenance-status-filter">
+                <option value="">All statuses</option>
+                <option value="@MaintenanceRecordStatuses.Scheduled">Scheduled</option>
+                <option value="@MaintenanceRecordStatuses.Completed">Completed</option>
+                <option value="@MaintenanceRecordStatuses.Cancelled">Cancelled</option>
+            </select>
+        </label>
+    </div>
+    <div class="form-actions">
+        <button type="button" class="secondary-button" @onclick="OnReset">Reset</button>
+    </div>
+</section>
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<VehicleGroupDto> VehicleGroups { get; set; } = [];
+
+    [Parameter]
+    public string? VehicleGroupIdText { get; set; }
+
+    [Parameter]
+    public string? RecordStatus { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> VehicleGroupIdTextChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> RecordStatusChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnReset { get; set; }
+
+    private Task OnGroupChanged(ChangeEventArgs args) =>
+        VehicleGroupIdTextChanged.InvokeAsync(args.Value?.ToString());
+
+    private Task OnStatusChanged(ChangeEventArgs args) =>
+        RecordStatusChanged.InvokeAsync(args.Value?.ToString());
+}

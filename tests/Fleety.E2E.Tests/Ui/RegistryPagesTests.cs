@@ -8,12 +8,14 @@ using Fleety.Application.Dashboard;
 using Fleety.Application.Fleet;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
+using Fleety.Application.Maintenance;
 using Fleety.Application.Reports;
 using Fleety.Application.Trips;
 using Fleety.Domain.Alerts;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Geofences;
 using Fleety.Domain.Identity;
+using Fleety.Domain.Maintenance;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
 using Microsoft.AspNetCore.Authentication;
@@ -34,6 +36,7 @@ public sealed class RegistryPagesTests
         { "/live", "Live Tracking" },
         { "/trips", "Trips" },
         { "/reports", "Reports" },
+        { "/maintenance", "Maintenance" },
         { "/alerts", "Alerts" },
         { "/alert-rules", "Alert Rules" },
         { "/geofences", "Geofences" },
@@ -257,6 +260,71 @@ public sealed class RegistryPagesTests
         Assert.Contains("href=\"/maintenance\"", html);
         Assert.Contains(">Apply</button>", html);
         Assert.Contains(">Reset</button>", html);
+    }
+
+    [Fact]
+    public async Task MaintenancePage_RendersPlansRecordsAndActionsForAuthenticatedUser()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleGroup = new VehicleGroup(VehicleGroupId.New(), organizationId, "Primary");
+        var vehicle = new Vehicle(VehicleId.New(), organizationId, vehicleGroup.Id, "FLT-MNT");
+        var plan = new MaintenancePlan(
+            MaintenancePlanId.New(),
+            organizationId,
+            "Oil service",
+            "Engine oil and filters",
+            180,
+            10_000,
+            250,
+            [vehicleGroup.Id]);
+        plan.AdvanceAfterCompletion(
+            DateTimeOffset.Parse("2026-07-18T09:00:00Z", CultureInfo.InvariantCulture),
+            125_000,
+            450);
+        var record = new MaintenanceRecord(
+            MaintenanceRecordId.New(),
+            organizationId,
+            plan.Id,
+            vehicle.Id,
+            vehicleGroup.Id,
+            DateTimeOffset.Parse("2026-07-19T08:00:00Z", CultureInfo.InvariantCulture),
+            "Shop appointment");
+        await using var app = CreateAuthenticatedApp(
+            new InMemoryVehicleGroupRepository([vehicleGroup]),
+            new InMemoryVehicleRepository([vehicle]),
+            new InMemoryDriverRepository(),
+            new InMemoryTrackingDeviceRepository(),
+            new InMemoryDriverAssignmentRepository(),
+            new InMemoryDeviceAssignmentRepository(),
+            maintenancePlans: new InMemoryMaintenancePlanRepository([plan]),
+            maintenanceRecords: new InMemoryMaintenanceRecordRepository([record]));
+        using var client = app.CreateClient();
+        AddAuthHeaders(client, organizationId.Value);
+
+        var html = await client.GetStringAsync("/maintenance");
+
+        Assert.Contains("Maintenance", html);
+        Assert.Contains("href=\"/maintenance\"", html);
+        Assert.Contains("data-testid=\"maintenance-summary\"", html);
+        Assert.Contains("data-testid=\"maintenance-group-filter\"", html);
+        Assert.Contains("data-testid=\"maintenance-status-filter\"", html);
+        Assert.Contains("data-testid=\"maintenance-plan-name-input\"", html);
+        Assert.Contains("data-testid=\"maintenance-plan-group-assignments\"", html);
+        Assert.Contains("data-testid=\"maintenance-record-plan-input\"", html);
+        Assert.Contains("data-testid=\"maintenance-record-vehicle-input\"", html);
+        Assert.Contains("data-testid=\"maintenance-plans-list\"", html);
+        Assert.Contains("data-testid=\"maintenance-plan-row\"", html);
+        Assert.Contains("Oil service", html);
+        Assert.Contains("180 days, 10000 m, 250 engine hours", html);
+        Assert.Contains("Next due:", html);
+        Assert.Contains("Groups: Primary", html);
+        Assert.Contains("data-testid=\"maintenance-records-list\"", html);
+        Assert.Contains("data-testid=\"maintenance-record-row\"", html);
+        Assert.Contains("FLT-MNT", html);
+        Assert.Contains("Shop appointment", html);
+        Assert.Contains(">Complete</button>", html);
+        Assert.Contains(">Cancel</button>", html);
+        Assert.Contains(">Deactivate</button>", html);
     }
 
     [Fact]
@@ -553,7 +621,9 @@ public sealed class RegistryPagesTests
         InMemoryAlertRepository? alertRepository = null,
         IAlertAssigneeRepository? alertAssignees = null,
         IAlertNotificationRepository? alertNotifications = null,
-        IDashboardSummaryRepository? dashboardSummary = null)
+        IDashboardSummaryRepository? dashboardSummary = null,
+        IMaintenancePlanRepository? maintenancePlans = null,
+        IMaintenanceRecordRepository? maintenanceRecords = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -586,6 +656,8 @@ public sealed class RegistryPagesTests
                     services.RemoveAll<IAlertAssigneeRepository>();
                     services.RemoveAll<IAlertNotificationRepository>();
                     services.RemoveAll<IDashboardSummaryRepository>();
+                    services.RemoveAll<IMaintenancePlanRepository>();
+                    services.RemoveAll<IMaintenanceRecordRepository>();
                     services.AddSingleton<IVehicleGroupRepository>(vehicleGroups);
                     services.AddSingleton<IVehicleRepository>(vehicles);
                     services.AddSingleton<IDriverRepository>(drivers);
@@ -605,6 +677,8 @@ public sealed class RegistryPagesTests
                     services.AddSingleton(alertAssignees ?? new InMemoryAlertAssigneeRepository());
                     services.AddSingleton(alertNotifications ?? new InMemoryAlertNotificationRepository());
                     services.AddSingleton(dashboardSummary ?? new InMemoryDashboardSummaryRepository());
+                    services.AddSingleton(maintenancePlans ?? new InMemoryMaintenancePlanRepository());
+                    services.AddSingleton(maintenanceRecords ?? new InMemoryMaintenanceRecordRepository());
                 });
             });
     }
@@ -1270,6 +1344,64 @@ public sealed class RegistryPagesTests
                 new DashboardAlertSummaryDto(5, 2, 1, $"/alerts?status=open&vehicleGroupId={groupId:D}"),
                 new DashboardMaintenanceSummaryDto(0, 0, "/maintenance")));
         }
+    }
+
+    private sealed class InMemoryMaintenancePlanRepository(IEnumerable<MaintenancePlan>? maintenancePlans = null)
+        : IMaintenancePlanRepository
+    {
+        private readonly List<MaintenancePlan> maintenancePlans = maintenancePlans?.ToList() ?? [];
+
+        public Task AddAsync(MaintenancePlan maintenancePlan, CancellationToken cancellationToken)
+        {
+            maintenancePlans.Add(maintenancePlan);
+            return Task.CompletedTask;
+        }
+
+        public Task<MaintenancePlan?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenancePlanId maintenancePlanId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(maintenancePlans.SingleOrDefault(plan =>
+                plan.OrganizationId == organizationId && plan.Id == maintenancePlanId));
+
+        public Task<IReadOnlyCollection<MaintenancePlan>> ListNonArchivedByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenancePlan>>(
+                maintenancePlans
+                    .Where(plan => plan.OrganizationId == organizationId && !plan.IsArchived)
+                    .ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class InMemoryMaintenanceRecordRepository(IEnumerable<MaintenanceRecord>? maintenanceRecords = null)
+        : IMaintenanceRecordRepository
+    {
+        private readonly List<MaintenanceRecord> maintenanceRecords = maintenanceRecords?.ToList() ?? [];
+
+        public Task AddAsync(MaintenanceRecord maintenanceRecord, CancellationToken cancellationToken)
+        {
+            maintenanceRecords.Add(maintenanceRecord);
+            return Task.CompletedTask;
+        }
+
+        public Task<MaintenanceRecord?> GetByIdAsync(
+            OrganizationId organizationId,
+            MaintenanceRecordId maintenanceRecordId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(maintenanceRecords.SingleOrDefault(record =>
+                record.OrganizationId == organizationId && record.Id == maintenanceRecordId));
+
+        public Task<IReadOnlyCollection<MaintenanceRecord>> ListByOrganizationAsync(
+            OrganizationId organizationId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyCollection<MaintenanceRecord>>(
+                maintenanceRecords
+                    .Where(record => record.OrganizationId == organizationId)
+                    .ToArray());
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class InMemoryGeofenceRepository(IEnumerable<Geofence>? geofences = null)

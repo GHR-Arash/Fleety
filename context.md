@@ -172,8 +172,10 @@
 - `AddMaintenanceRecords` adds `fleety.maintenance_records` and next-due columns on `fleety.maintenance_plans`.
 - Dashboard maintenance due now counts scheduled maintenance records due at evaluation time.
 - `maintenance-records.http` documents local request examples.
+- Slice 51 maintenance UI adds protected `/maintenance`, primary navigation, plan and record summary counts, vehicle-group/status filters, plan create/edit/status/archive controls, record scheduling, and scheduled-record complete/cancel controls.
+- `/maintenance` calls maintenance, vehicle group, and vehicle application services directly and shows intervals, next-due markers, assigned groups, record readings, costs, notes, and lifecycle status.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 5 execution target is Slice 51 maintenance UI.
+- Next Phase 5 targets are maintenance exports, vehicle unavailable workflows, and automatic maintenance due generation.
 
 ## Open Decisions
 

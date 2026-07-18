@@ -96,6 +96,8 @@
 - Maintenance record APIs are exposed at authenticated `/api/maintenance-records` endpoints for list, detail, create, complete, and cancel.
 - Maintenance record reads/actions are organization-scoped and narrowed by the record's stored vehicle group when present.
 - Completing a maintenance record stores service timestamp, optional odometer, optional engine hours, optional cost, notes, and advances the linked plan next-due markers from configured intervals.
+- Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page that calls `MaintenancePlanService`, `MaintenanceRecordService`, `VehicleGroupService`, and `VehicleService` directly.
+- `/maintenance` supports plan create/edit/status/archive, record scheduling, scheduled-record completion/cancellation, vehicle-group/status filters, and next-due/readings display.
 - Live tracking read APIs are exposed at `/api/live/vehicles`, `/api/live/vehicles/{vehicleId}`, and `/api/live/vehicles/{vehicleId}/trail`.
 - Live tracking APIs read active vehicles, latest state, active device/driver assignments, and recent telemetry trail through `LiveTrackingService`.
 - Live tracking list/detail/trail reads are organization-scoped and narrowed by vehicle-group claims when present.
@@ -108,6 +110,7 @@
 - Trip history UI exists at `/trips`; it is a protected Blazor interactive server page that calls `TripHistoryService` plus registry services for filter options, renders filters/list/detail metrics, shows stored route points in a table, hosts a trip route map component, and links to trip CSV export for the current filters.
 - Reports UI exists at `/reports`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `VehicleActivityReportService` for a bounded vehicle activity preview, computes summary cards from the current preview rows, and links to vehicle activity CSV export for the current group/date filters.
 - Dashboard UI exists at `/dashboard`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `DashboardSummaryService`, and renders fleet/trip/alert/maintenance overview panels with source drill-through links.
+- Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page for plan and record management.
 - `TripRouteMap.razor` owns MapLibre JS interop lifecycle through a collocated `TripRouteMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders selected trip route GeoJSON, and marks route start/end points.
 - `LiveMap.razor` owns MapLibre JS interop lifecycle through a collocated `LiveMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders vehicle and trail GeoJSON sources/layers, and disposes map resources when the Blazor component is disposed.
 - `GeofenceEditorMap.razor` owns MapLibre JS interop lifecycle through a collocated `GeofenceEditorMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS locally, renders draft and context circle/polygon geofences, and reports map clicks back to Blazor as center coordinate updates or polygon vertex additions.

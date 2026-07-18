@@ -1,0 +1,66 @@
+@using Fleety.Application.Fleet
+@using Fleety.Application.Maintenance
+@using Fleety.Domain.Maintenance
+
+<div class="panel">
+    <div class="panel-title-row">
+        <h2>Plans</h2>
+        <span class="count">@Plans.Count</span>
+    </div>
+
+    @if (IsLoading)
+    {
+        <p class="empty-text">Loading maintenance plans.</p>
+    }
+    else if (Plans.Count == 0)
+    {
+        <p class="empty-text">No maintenance plans match the selected filters.</p>
+    }
+    else
+    {
+        <div class="data-list" data-testid="maintenance-plans-list">
+            @foreach (var plan in Plans)
+            {
+                <article class="list-row" @key="plan.Id" data-testid="maintenance-plan-row">
+                    <div class="row-main">
+                        <strong>@plan.Name</strong>
+                        <p>@MaintenanceUiFormat.PlanIntervalSummary(plan)</p>
+                        <p>@MaintenanceUiFormat.PlanDueSummary(plan)</p>
+                        <p>@MaintenanceUiFormat.PlanGroupSummary(plan, VehicleGroups)</p>
+                    </div>
+                    <div class="row-actions">
+                        <span class="status-pill @MaintenanceUiFormat.StatusClass(plan.Status)">@plan.Status</span>
+                        <button class="secondary-button" type="button" @onclick="() => OnEdit.InvokeAsync(plan)">Edit</button>
+                        <button class="secondary-button" type="button" disabled="@IsSaving" @onclick="() => OnToggleStatus.InvokeAsync(plan)">
+                            @(plan.Status == MaintenancePlanStatuses.Active ? "Deactivate" : "Activate")
+                        </button>
+                        <button class="danger-button" type="button" disabled="@IsSaving" @onclick="() => OnArchive.InvokeAsync(plan.Id)">Archive</button>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyCollection<MaintenancePlanDto> Plans { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyCollection<VehicleGroupDto> VehicleGroups { get; set; } = [];
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenancePlanDto> OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback<MaintenancePlanDto> OnToggleStatus { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnArchive { get; set; }
+}

@@ -546,6 +546,19 @@ textarea.input {
     margin-bottom: 20px;
 }
 
+.maintenance-filter-panel,
+.maintenance-complete-panel {
+    margin-bottom: 20px;
+}
+
+.maintenance-layout,
+.maintenance-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
 .dashboard-period {
     display: flex;
     flex-wrap: wrap;
@@ -818,6 +831,8 @@ textarea.input {
     .registry-layout,
     .assignment-layout,
     .live-layout,
+    .maintenance-layout,
+    .maintenance-grid,
     .live-filters,
     .live-summary,
     .report-summary,
