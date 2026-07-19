@@ -1,4 +1,5 @@
 using Fleety.Application.LiveTracking;
+using Fleety.Application.Operations;
 using Fleety.Domain.Telemetry;
 using Microsoft.AspNetCore.SignalR;
 
@@ -6,7 +7,8 @@ namespace Fleety.Web.Realtime;
 
 public sealed class SignalRLiveTrackingUpdatePublisher(
     IHubContext<LiveTrackingHub> hubContext,
-    ILiveTrackingRepository liveTracking)
+    ILiveTrackingRepository liveTracking,
+    IOperationalTelemetryMetrics telemetryMetrics)
     : ILiveTrackingUpdatePublisher
 {
     public async Task PublishVehicleStateUpdatedAsync(
@@ -43,5 +45,10 @@ public sealed class SignalRLiveTrackingUpdatePublisher(
                 LiveTrackingGroups.VehicleGroup(message.OrganizationId, message.VehicleGroupId),
                 LiveTrackingGroups.Vehicle(message.OrganizationId, message.VehicleId))
             .SendAsync("VehicleStateUpdated", message, cancellationToken);
+
+        telemetryMetrics.RecordLiveTelemetryPublished(new TelemetryLatencySample(
+            latestVehicleState.ReceivedAt,
+            latestVehicleState.UpdatedAt,
+            DateTimeOffset.UtcNow));
     }
 }

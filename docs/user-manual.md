@@ -28,6 +28,7 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Realtime geofence event notifications on the live tracking page
 - Geofence, overspeed, idle, and offline alert rule management UI/APIs, duplicate suppression, list, in-app notifications, assignment, notes, escalation, acknowledgement, and resolution workflow
 - Organization user, role, permission, organization settings, and password management
+- Telemetry-to-live-tracking latency metrics endpoint
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -65,6 +66,14 @@ Health endpoints do not require sign-in:
 - `GET /health/ready`: returns `200` when required dependencies are ready, or `503` with check details when a required dependency fails.
 
 Readiness currently checks PostgreSQL connectivity.
+
+## Operational Telemetry Metrics
+
+The telemetry latency endpoint requires sign-in:
+
+- `GET /api/operations/telemetry-latency`: returns the in-memory count of telemetry updates published to live tracking, last received/processed/published timestamps, and latest/average/max receive-to-publish latency in milliseconds.
+
+Metrics reset when the web process restarts. The current latency signal measures server-side accepted telemetry receipt through SignalR `VehicleStateUpdated` publication; it does not measure browser rendering or map tile loading time.
 
 ## Development Sign-In
 

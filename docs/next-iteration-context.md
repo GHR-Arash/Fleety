@@ -250,6 +250,8 @@
 - Slice 57 prepares `v0.1.0-alpha.1` as an internal alpha release: PostgreSQL starts, migrations apply, build passes with 0 warnings, full tests pass 545/545, and authenticated runtime smoke passes for `/dashboard`, `/maintenance`, `/reports`, vehicle activity CSV, and maintenance CSV.
 - Slice 58 health checks and operational visibility are implemented.
 - Anonymous `GET /health/live` returns web-process liveness. Anonymous `GET /health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe`, returns `200` when ready, and returns `503` with check details when readiness fails.
+- Slice 59 telemetry latency metrics are implemented.
+- Authenticated `GET /api/operations/telemetry-latency` returns process-local published telemetry count plus last/average/max receive-to-SignalR-publication latency. The metric is recorded after `VehicleStateUpdated` fanout succeeds and resets on web process restart.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -259,8 +261,9 @@
 Phase 6 should continue hardening and release readiness:
 
 1. Measure telemetry-to-map latency and live map behavior under MVP load.
-2. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
-3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
+2. Extend latency measurement beyond server-side SignalR publication into browser render/load-test evidence.
+3. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
+4. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 
 ## Phase 1 Non-Goals
 

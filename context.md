@@ -188,8 +188,10 @@
 - Slice 56 closes Phase 5 verification and documentation. Phase 5 dashboard, reports, and maintenance basics are complete.
 - Slice 57 prepares `v0.1.0-alpha.1` as an internal alpha release. PostgreSQL starts, migrations apply, build passes with 0 warnings, full tests pass 545/545, and authenticated smoke passes for `/dashboard`, `/maintenance`, `/reports`, vehicle activity CSV, and maintenance CSV.
 - Slice 58 adds anonymous operational health endpoints: `/health/live` reports web-process liveness, and `/health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe` with `200` healthy and `503` unhealthy responses.
+- Slice 59 adds process-local telemetry latency metrics for live tracking publication.
+- Authenticated `GET /api/operations/telemetry-latency` returns published telemetry count plus last/average/max receive-to-SignalR-publication latency; metrics reset on web process restart.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 6 target is telemetry-to-map latency measurement and deeper operational visibility.
+- Next Phase 6 target is browser-side/live-map latency validation under MVP load and deeper operational visibility.
 
 ## Open Decisions
 

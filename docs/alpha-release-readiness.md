@@ -35,7 +35,7 @@ This alpha includes the completed MVP foundation through Phase 5:
 ## Known Alpha Limitations
 
 - No production hosting provider is selected.
-- No production observability dashboard or health endpoint package is implemented yet.
+- No production observability dashboard is implemented yet; health endpoints and process-local telemetry latency metrics exist.
 - No production backup/restore runbook exists yet.
 - No load validation has been run for 1,000 visible vehicles or telemetry-to-map latency.
 - No final security review has been completed for authentication, device credentials, authorization, and exports.
@@ -56,6 +56,6 @@ Recommended rollback steps:
 ## Post-Release Next Steps
 
 1. Create GitHub release notes from this readiness document if a GitHub Release entry is needed.
-2. Start Phase 6 with health checks and operational visibility.
-3. Add telemetry-to-map latency measurement and MVP live-map load validation.
+2. Extend Phase 6 operational visibility beyond health checks and process-local telemetry latency metrics.
+3. Add browser-side telemetry-to-map latency measurement and MVP live-map load validation.
 4. Complete security and authorization review before any broader pilot.

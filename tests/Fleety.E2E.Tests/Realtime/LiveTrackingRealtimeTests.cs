@@ -4,6 +4,7 @@ using System.Text.Encodings.Web;
 using Fleety.Application.Authorization;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
+using Fleety.Application.Operations;
 using Fleety.Domain.Fleet;
 using Fleety.Domain.Geofences;
 using Fleety.Domain.Identity;
@@ -100,11 +101,13 @@ public sealed class LiveTrackingRealtimeTests
         var record = NewTelemetryRecord(organizationId, vehicleId);
         var latestState = new LatestVehicleState(record, LatestVehicleStateStatuses.Moving, DateTimeOffset.UtcNow);
         var hubContext = new CapturingHubContext();
+        var metrics = new CapturingOperationalTelemetryMetrics();
         var publisher = new SignalRLiveTrackingUpdatePublisher(
             hubContext,
             new InMemoryLiveTrackingRepository([
                 NewVehicleReadModel(organizationId.Value, vehicleGroupId.Value, vehicleId.Value)
-            ]));
+            ]),
+            metrics);
 
         await publisher.PublishVehicleStateUpdatedAsync(latestState, CancellationToken.None);
 
@@ -119,6 +122,10 @@ public sealed class LiveTrackingRealtimeTests
         var message = Assert.IsType<VehicleStateUpdated>(Assert.Single(hubContext.ClientProxy.Arguments));
         Assert.Equal(vehicleGroupId.Value, message.VehicleGroupId);
         Assert.Equal(LatestVehicleStateStatuses.Moving, message.Status);
+        Assert.NotNull(metrics.LastSample);
+        Assert.Equal(latestState.ReceivedAt, metrics.LastSample.ReceivedAt);
+        Assert.Equal(latestState.UpdatedAt, metrics.LastSample.ProcessedAt);
+        Assert.True(metrics.LastSample.PublishedAt >= latestState.UpdatedAt);
     }
 
     [Fact]
@@ -511,6 +518,18 @@ public sealed class LiveTrackingRealtimeTests
             Arguments = args;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class CapturingOperationalTelemetryMetrics : IOperationalTelemetryMetrics
+    {
+        public TelemetryLatencySample? LastSample { get; private set; }
+
+        public void RecordLiveTelemetryPublished(TelemetryLatencySample sample)
+        {
+            LastSample = sample;
+        }
+
+        public TelemetryLatencySnapshot GetSnapshot() => TelemetryLatencySnapshot.Empty;
     }
 
     private sealed class TestHubCallerContext : HubCallerContext
