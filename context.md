@@ -191,8 +191,9 @@
 - Slice 59 adds process-local telemetry latency metrics for live tracking publication.
 - Authenticated `GET /api/operations/telemetry-latency` returns published telemetry count plus last/average/max receive-to-SignalR-publication latency; metrics reset on web process restart.
 - Slice 60 adds browser-side live update probe hooks: `VehicleStateUpdated.PublishedAt`, `window.__fleetyLiveTrackingDiagnostics.snapshot`, and `fleety:live-vehicle-state-updated` after `/live` applies vehicle updates.
+- Slice 61 adds `scripts/live-latency-probe.mjs`, a Playwright-based Development runtime probe that seeds disposable fleet assets, opens `/live`, posts telemetry, waits for the browser live-update event, and emits JSON latency evidence.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 6 target is a repeatable runtime browser latency probe, MVP-load live map validation, and deeper operational visibility.
+- Next Phase 6 target is repo-managed Playwright/browser dependency support, MVP-load live map validation, and deeper operational visibility.
 
 ## Open Decisions
 

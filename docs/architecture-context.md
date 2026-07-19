@@ -129,6 +129,7 @@
 - `GeofenceEditorMap.razor` owns MapLibre JS interop lifecycle through a collocated `GeofenceEditorMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS locally, renders draft and context circle/polygon geofences, and reports map clicks back to Blazor as center coordinate updates or polygon vertex additions.
 - `/live` connects to `/hubs/live-tracking` from the browser through collocated `LiveTracking.razor.js`, serves the SignalR browser client from `wwwroot/vendor/signalr`, subscribes to organization updates, and calls back into the Blazor component for vehicle state updates and realtime geofence event feed updates.
 - `LiveTracking.razor.js` exposes browser-local live update diagnostics through `window.__fleetyLiveTrackingDiagnostics.snapshot` and dispatches `fleety:live-vehicle-state-updated` after each vehicle state update is applied to the Blazor page.
+- `scripts/live-latency-probe.mjs` is the local runtime harness for the browser diagnostics hook. It expects a running Development app and a Node environment with Playwright/Chromium available, then seeds disposable probe fleet assets, opens `/live`, posts telemetry, and emits JSON latency evidence.
 - EF Core migrations are the schema evolution path. Migration history is stored in the `fleety` schema.
 - Development-only bootstrap/sign-in endpoints exist under `/dev/*` to seed a local organization administrator and issue the Identity application cookie for manual UI checks.
 - Development bootstrap applies EF Core migrations before seeding local organization/user/role data.
