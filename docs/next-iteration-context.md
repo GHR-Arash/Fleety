@@ -252,6 +252,8 @@
 - Anonymous `GET /health/live` returns web-process liveness. Anonymous `GET /health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe`, returns `200` when ready, and returns `503` with check details when readiness fails.
 - Slice 59 telemetry latency metrics are implemented.
 - Authenticated `GET /api/operations/telemetry-latency` returns process-local published telemetry count plus last/average/max receive-to-SignalR-publication latency. The metric is recorded after `VehicleStateUpdated` fanout succeeds and resets on web process restart.
+- Slice 60 browser live latency probe hooks are implemented.
+- `VehicleStateUpdated` now includes `PublishedAt`. `/live` browser diagnostics are exposed through `window.__fleetyLiveTrackingDiagnostics.snapshot`, and the page dispatches `fleety:live-vehicle-state-updated` after a live vehicle update is handed to Blazor state.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -260,8 +262,8 @@
 
 Phase 6 should continue hardening and release readiness:
 
-1. Measure telemetry-to-map latency and live map behavior under MVP load.
-2. Extend latency measurement beyond server-side SignalR publication into browser render/load-test evidence.
+1. Turn the browser diagnostics hook into a repeatable Playwright/runtime latency probe with seeded local telemetry.
+2. Validate live map behavior under increasing MVP-load samples.
 3. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
 4. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 

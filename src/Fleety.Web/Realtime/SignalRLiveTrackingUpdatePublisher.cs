@@ -25,6 +25,7 @@ public sealed class SignalRLiveTrackingUpdatePublisher(
             throw new InvalidOperationException("Live vehicle was not found for latest state publishing.");
         }
 
+        var publishedAt = DateTimeOffset.UtcNow;
         var message = new VehicleStateUpdated(
             latestVehicleState.OrganizationId.Value,
             latestVehicleState.VehicleId.Value,
@@ -38,6 +39,7 @@ public sealed class SignalRLiveTrackingUpdatePublisher(
             latestVehicleState.DeviceTimestamp,
             latestVehicleState.ReceivedAt,
             latestVehicleState.UpdatedAt,
+            publishedAt,
             latestVehicleState.IsStale);
 
         await hubContext.Clients.Groups(
@@ -49,6 +51,6 @@ public sealed class SignalRLiveTrackingUpdatePublisher(
         telemetryMetrics.RecordLiveTelemetryPublished(new TelemetryLatencySample(
             latestVehicleState.ReceivedAt,
             latestVehicleState.UpdatedAt,
-            DateTimeOffset.UtcNow));
+            publishedAt));
     }
 }

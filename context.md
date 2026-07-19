@@ -190,8 +190,9 @@
 - Slice 58 adds anonymous operational health endpoints: `/health/live` reports web-process liveness, and `/health/ready` checks PostgreSQL connectivity through `IOperationalHealthProbe` with `200` healthy and `503` unhealthy responses.
 - Slice 59 adds process-local telemetry latency metrics for live tracking publication.
 - Authenticated `GET /api/operations/telemetry-latency` returns published telemetry count plus last/average/max receive-to-SignalR-publication latency; metrics reset on web process restart.
+- Slice 60 adds browser-side live update probe hooks: `VehicleStateUpdated.PublishedAt`, `window.__fleetyLiveTrackingDiagnostics.snapshot`, and `fleety:live-vehicle-state-updated` after `/live` applies vehicle updates.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 6 target is browser-side/live-map latency validation under MVP load and deeper operational visibility.
+- Next Phase 6 target is a repeatable runtime browser latency probe, MVP-load live map validation, and deeper operational visibility.
 
 ## Open Decisions
 

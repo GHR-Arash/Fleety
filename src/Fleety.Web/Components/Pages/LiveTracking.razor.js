@@ -6,9 +6,13 @@ const vehicleStateUpdated = 'VehicleStateUpdated';
 const geofenceEventOccurred = 'GeofenceEventOccurred';
 const subscribeOrganization = 'SubscribeOrganization';
 const unsubscribeOrganization = 'UnsubscribeOrganization';
+const diagnosticsGlobalName = '__fleetyLiveTrackingDiagnostics';
+const vehicleUpdateAppliedEventName = 'fleety:live-vehicle-state-updated';
+const maxRecentUpdates = 50;
 
 const clients = new WeakMap();
 let signalrLoadPromise;
+const diagnostics = ensureDiagnostics();
 
 export async function initialize(dotNetRef) {
     await ensureSignalR();
@@ -40,9 +44,12 @@ class LiveTrackingRealtimeClient {
             .build();
 
         this.#connection.on(vehicleStateUpdated, async message => {
+            const receipt = diagnostics.recordVehicleUpdateReceived(message);
             try {
                 await this.#dotNetRef.invokeMethodAsync(onVehicleStateUpdated, message);
+                diagnostics.recordVehicleUpdateApplied(receipt);
             } catch {
+                diagnostics.recordVehicleUpdateFailed(receipt);
                 // The Blazor circuit may have disconnected while the hub still had an update in flight.
             }
         });
@@ -103,11 +110,116 @@ class LiveTrackingRealtimeClient {
     }
 
     async #setStatus(status, message) {
+        diagnostics.recordConnectionStatus(status, message);
         try {
             await this.#dotNetRef.invokeMethodAsync(onLiveConnectionStatusChanged, status, message);
         } catch {
         }
     }
+}
+
+function ensureDiagnostics() {
+    if (window[diagnosticsGlobalName]) {
+        return window[diagnosticsGlobalName];
+    }
+
+    const state = {
+        connectionStatus: 'NotStarted',
+        connectionMessage: null,
+        lastStatusChangedAt: null,
+        receivedVehicleUpdateCount: 0,
+        appliedVehicleUpdateCount: 0,
+        failedVehicleUpdateCount: 0,
+        lastVehicleUpdate: null,
+        recentVehicleUpdates: []
+    };
+
+    const api = {
+        get snapshot() {
+            return structuredCloneOrFallback(state);
+        },
+
+        recordConnectionStatus(status, message) {
+            state.connectionStatus = status;
+            state.connectionMessage = message ?? null;
+            state.lastStatusChangedAt = new Date().toISOString();
+        },
+
+        recordVehicleUpdateReceived(message) {
+            const receivedAt = new Date();
+            const receivedAtMs = performance.now();
+            const update = {
+                vehicleId: message?.vehicleId ?? null,
+                status: message?.status ?? null,
+                telemetryReceivedAt: message?.receivedAt ?? null,
+                serverProcessedAt: message?.updatedAt ?? null,
+                serverPublishedAt: message?.publishedAt ?? null,
+                browserReceivedAt: receivedAt.toISOString(),
+                browserAppliedAt: null,
+                receiveToBrowserMilliseconds: millisecondsBetween(message?.receivedAt, receivedAt),
+                publishToBrowserMilliseconds: millisecondsBetween(message?.publishedAt, receivedAt),
+                browserApplyMilliseconds: null,
+                applied: false,
+                failed: false,
+                receivedAtMs
+            };
+
+            state.receivedVehicleUpdateCount += 1;
+            state.lastVehicleUpdate = update;
+            state.recentVehicleUpdates.unshift(update);
+            if (state.recentVehicleUpdates.length > maxRecentUpdates) {
+                state.recentVehicleUpdates.length = maxRecentUpdates;
+            }
+
+            return update;
+        },
+
+        recordVehicleUpdateApplied(update) {
+            const appliedAt = new Date();
+            update.browserAppliedAt = appliedAt.toISOString();
+            update.browserApplyMilliseconds = Math.max(0, performance.now() - update.receivedAtMs);
+            update.applied = true;
+            state.appliedVehicleUpdateCount += 1;
+            dispatchVehicleUpdateApplied(update);
+        },
+
+        recordVehicleUpdateFailed(update) {
+            update.failed = true;
+            state.failedVehicleUpdateCount += 1;
+            dispatchVehicleUpdateApplied(update);
+        }
+    };
+
+    window[diagnosticsGlobalName] = api;
+    return api;
+}
+
+function dispatchVehicleUpdateApplied(update) {
+    window.dispatchEvent(new CustomEvent(vehicleUpdateAppliedEventName, {
+        detail: sanitizedUpdate(update)
+    }));
+}
+
+function millisecondsBetween(start, end) {
+    const startMilliseconds = Date.parse(start ?? '');
+    if (!Number.isFinite(startMilliseconds)) {
+        return null;
+    }
+
+    return Math.max(0, end.getTime() - startMilliseconds);
+}
+
+function sanitizedUpdate(update) {
+    const { receivedAtMs, ...safeUpdate } = update;
+    return { ...safeUpdate };
+}
+
+function structuredCloneOrFallback(value) {
+    if (window.structuredClone) {
+        return window.structuredClone(value);
+    }
+
+    return JSON.parse(JSON.stringify(value));
 }
 
 async function ensureSignalR() {

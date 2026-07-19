@@ -15,6 +15,7 @@ public sealed record VehicleStateUpdated(
     DateTimeOffset DeviceTimestamp,
     DateTimeOffset ReceivedAt,
     DateTimeOffset UpdatedAt,
+    DateTimeOffset PublishedAt,
     bool IsStale);
 
 public interface ILiveTrackingUpdatePublisher

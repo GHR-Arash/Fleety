@@ -75,6 +75,13 @@ The telemetry latency endpoint requires sign-in:
 
 Metrics reset when the web process restarts. The current latency signal measures server-side accepted telemetry receipt through SignalR `VehicleStateUpdated` publication; it does not measure browser rendering or map tile loading time.
 
+The `/live` browser SignalR module also exposes a browser-side diagnostic hook for scripted probes:
+
+- `window.__fleetyLiveTrackingDiagnostics.snapshot`: current connection state plus recent live vehicle update timings.
+- `fleety:live-vehicle-state-updated`: browser event dispatched after a `VehicleStateUpdated` message is handed to the Blazor page.
+
+The browser diagnostic snapshot includes telemetry received time, server processed time, server published time, browser received time, browser applied time, publish-to-browser milliseconds, and browser apply milliseconds for recent updates. These values are browser-process local and reset when the page reloads.
+
 ## Development Sign-In
 
 Bootstrap local data:
@@ -543,6 +550,8 @@ GeofenceEventOccurred
 ```
 
 The browser live tracking page connects to this hub after sign-in and subscribes to authorized organization updates.
+
+`VehicleStateUpdated` includes `publishedAt`, which marks when the server created the update payload for SignalR publication. Browser diagnostics use it to estimate publish-to-browser latency.
 
 ## Not Implemented Yet
 

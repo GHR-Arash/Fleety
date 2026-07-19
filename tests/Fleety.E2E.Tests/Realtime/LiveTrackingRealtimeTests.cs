@@ -122,10 +122,11 @@ public sealed class LiveTrackingRealtimeTests
         var message = Assert.IsType<VehicleStateUpdated>(Assert.Single(hubContext.ClientProxy.Arguments));
         Assert.Equal(vehicleGroupId.Value, message.VehicleGroupId);
         Assert.Equal(LatestVehicleStateStatuses.Moving, message.Status);
+        Assert.True(message.PublishedAt >= latestState.UpdatedAt);
         Assert.NotNull(metrics.LastSample);
         Assert.Equal(latestState.ReceivedAt, metrics.LastSample.ReceivedAt);
         Assert.Equal(latestState.UpdatedAt, metrics.LastSample.ProcessedAt);
-        Assert.True(metrics.LastSample.PublishedAt >= latestState.UpdatedAt);
+        Assert.Equal(message.PublishedAt, metrics.LastSample.PublishedAt);
     }
 
     [Fact]
@@ -206,6 +207,7 @@ public sealed class LiveTrackingRealtimeTests
             updatedAt.AddSeconds(-2),
             updatedAt.AddSeconds(-1),
             updatedAt,
+            updatedAt.AddMilliseconds(25),
             IsStale: false);
 
         var applied = LiveVehicleStateUpdater.Apply(vehicles, update);
@@ -238,6 +240,7 @@ public sealed class LiveTrackingRealtimeTests
             10,
             90,
             true,
+            DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow,
