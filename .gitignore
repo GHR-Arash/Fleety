@@ -5,6 +5,7 @@ obj/
 TestResults/
 .artifacts/
 **/.artifacts/
+node_modules/
 *.user
 *.suo
 *.cache

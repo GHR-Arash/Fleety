@@ -82,13 +82,20 @@ The `/live` browser SignalR module also exposes a browser-side diagnostic hook f
 
 The browser diagnostic snapshot includes telemetry received time, server processed time, server published time, browser received time, browser applied time, publish-to-browser milliseconds, and browser apply milliseconds for recent updates. These values are browser-process local and reset when the page reloads.
 
+Install the Node probe dependencies once:
+
+```powershell
+npm ci
+npm run playwright:install
+```
+
 Run the local browser latency probe after PostgreSQL and the development web app are already running:
 
 ```powershell
-node scripts\live-latency-probe.mjs
+npm run probe:live-latency
 ```
 
-The probe requires the `playwright` Node package and a Playwright Chromium browser to be available to Node. It uses Development-only `/dev/bootstrap` and `/dev/sign-in`, creates disposable probe fleet assets through the authenticated APIs, opens `/live`, posts telemetry, waits for `fleety:live-vehicle-state-updated`, and prints JSON with browser and server latency measurements.
+Use `npm run probe:live-latency:check` for a syntax-only check. The probe uses Development-only `/dev/bootstrap` and `/dev/sign-in`, creates disposable probe fleet assets through the authenticated APIs, opens `/live`, posts telemetry, waits for `fleety:live-vehicle-state-updated`, and prints JSON with browser and server latency measurements.
 
 Optional environment variables:
 

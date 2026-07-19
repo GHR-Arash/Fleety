@@ -1,0 +1,16 @@
+{
+  "name": "fleety",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "probe:live-latency": "node scripts/live-latency-probe.mjs",
+    "probe:live-latency:check": "node --check scripts/live-latency-probe.mjs",
+    "playwright:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1"
+  }
+}

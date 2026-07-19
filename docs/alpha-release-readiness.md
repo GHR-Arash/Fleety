@@ -35,7 +35,7 @@ This alpha includes the completed MVP foundation through Phase 5:
 ## Known Alpha Limitations
 
 - No production hosting provider is selected.
-- No production observability dashboard is implemented yet; health endpoints, process-local telemetry latency metrics, browser live update probe hooks, and a local Playwright latency probe script exist.
+- No production observability dashboard is implemented yet; health endpoints, process-local telemetry latency metrics, browser live update probe hooks, and a repo-managed local Playwright latency probe exist.
 - No production backup/restore runbook exists yet.
 - No load validation has been run for 1,000 visible vehicles or telemetry-to-map latency.
 - No final security review has been completed for authentication, device credentials, authorization, and exports.
@@ -57,5 +57,5 @@ Recommended rollback steps:
 
 1. Create GitHub release notes from this readiness document if a GitHub Release entry is needed.
 2. Extend Phase 6 operational visibility beyond health checks, process-local telemetry latency metrics, and browser probe hooks.
-3. Add repo-managed Playwright dependency support and MVP live-map load validation.
+3. Add MVP live-map load validation.
 4. Complete security and authorization review before any broader pilot.

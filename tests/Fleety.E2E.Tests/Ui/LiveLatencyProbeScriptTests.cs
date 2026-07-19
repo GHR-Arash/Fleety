@@ -16,12 +16,31 @@ public sealed class LiveLatencyProbeScriptTests
         Assert.Contains("/api/operations/telemetry-latency", script);
     }
 
+    [Fact]
+    public async Task PackageManifest_WiresProbeScriptsAndPlaywrightDependency()
+    {
+        var manifest = await File.ReadAllTextAsync(FindRepoFile("package.json"));
+        var lockfile = await File.ReadAllTextAsync(FindRepoFile("package-lock.json"));
+
+        Assert.Contains("\"probe:live-latency\": \"node scripts/live-latency-probe.mjs\"", manifest);
+        Assert.Contains("\"probe:live-latency:check\": \"node --check scripts/live-latency-probe.mjs\"", manifest);
+        Assert.Contains("\"playwright:install\": \"playwright install chromium\"", manifest);
+        Assert.Contains("\"playwright\": \"1.61.1\"", manifest);
+        Assert.Contains("\"lockfileVersion\": 3", lockfile);
+        Assert.Contains("\"playwright\": \"1.61.1\"", lockfile);
+    }
+
     private static string FindProbeScript()
+    {
+        return FindRepoFile(Path.Combine("scripts", "live-latency-probe.mjs"));
+    }
+
+    private static string FindRepoFile(string relativePath)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(directory.FullName, "scripts", "live-latency-probe.mjs");
+            var candidate = Path.Combine(directory.FullName, relativePath);
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -30,6 +49,6 @@ public sealed class LiveLatencyProbeScriptTests
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException("Could not find scripts/live-latency-probe.mjs from test output.");
+        throw new FileNotFoundException($"Could not find {relativePath} from test output.");
     }
 }

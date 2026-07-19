@@ -256,6 +256,8 @@
 - `VehicleStateUpdated` now includes `PublishedAt`. `/live` browser diagnostics are exposed through `window.__fleetyLiveTrackingDiagnostics.snapshot`, and the page dispatches `fleety:live-vehicle-state-updated` after a live vehicle update is handed to Blazor state.
 - Slice 61 runtime browser latency probe script is implemented at `scripts/live-latency-probe.mjs`.
 - The probe expects PostgreSQL and the Development web app to already be running, plus shell Node with Playwright/Chromium installed. It signs in through `/dev`, seeds disposable fleet assets, opens `/live`, posts telemetry, waits for `fleety:live-vehicle-state-updated`, and prints JSON latency evidence.
+- Slice 62 repo-managed Playwright probe dependency is implemented.
+- Root `package.json`/`package-lock.json` pin Playwright 1.61.1 and add `npm run playwright:install`, `npm run probe:live-latency:check`, and `npm run probe:live-latency`.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -264,10 +266,9 @@
 
 Phase 6 should continue hardening and release readiness:
 
-1. Add repo-managed Playwright dependency/bootstrap or CI environment support for `scripts/live-latency-probe.mjs`.
-2. Validate live map behavior under increasing MVP-load samples.
-3. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
-4. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
+1. Validate live map behavior under increasing MVP-load samples.
+2. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
+3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 
 ## Phase 1 Non-Goals
 
