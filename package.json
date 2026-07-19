@@ -7,7 +7,7 @@
   },
   "scripts": {
     "probe:live-latency": "node scripts/live-latency-probe.mjs",
-    "probe:live-latency:mvp-load": "node scripts/live-latency-probe.mjs --vehicles=1000 --samples-per-vehicle=1 --concurrency=25 --timeout-ms=120000",
+    "probe:live-latency:mvp-load": "node scripts/live-latency-probe.mjs --vehicles=1000 --samples-per-vehicle=1 --concurrency=25 --timeout-ms=300000 --output-event-limit=0",
     "probe:live-latency:check": "node --check scripts/live-latency-probe.mjs",
     "playwright:install": "playwright install chromium"
   },

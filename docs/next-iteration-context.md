@@ -260,6 +260,9 @@
 - Root `package.json`/`package-lock.json` pin Playwright 1.61.1 and add `npm run playwright:install`, `npm run probe:live-latency:check`, and `npm run probe:live-latency`.
 - Slice 63 MVP-load live map probe mode is implemented.
 - `scripts/live-latency-probe.mjs` now accepts `--vehicles`, `--samples-per-vehicle`, and `--concurrency` options plus matching environment variables. `npm run probe:live-latency:mvp-load` runs a 1,000-vehicle sample and emits browser event counts, missed updates, unique updated vehicles, and latency distribution summaries.
+- Slice 64 MVP-load probe evidence is captured.
+- Local PostgreSQL and the Development app were used with local Chrome via `FLEETY_PROBE_BROWSER_EXECUTABLE_PATH` because the Playwright CDN returned `403 AccessDenied` for managed Chromium download in this environment.
+- The corrected `npm run probe:live-latency:mvp-load` command uses `--vehicles=1000 --samples-per-vehicle=1 --concurrency=25 --timeout-ms=300000 --output-event-limit=0` and passed with `1000/1000` telemetry accepted, `1000/1000` browser-applied live updates, zero missed updates, receive-to-browser p95 `5863 ms`, publish-to-browser p95 `34 ms`, and browser-apply p95 `48.7 ms`.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -268,9 +271,9 @@
 
 Phase 6 should continue hardening and release readiness:
 
-1. Run and archive real local evidence from `npm run probe:live-latency:mvp-load` against PostgreSQL and the Development app.
-2. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
-3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
+1. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
+2. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
+3. Decide whether the next milestone is `v0.1.0-alpha.2` after metrics and security review pass.
 
 ## Phase 1 Non-Goals
 

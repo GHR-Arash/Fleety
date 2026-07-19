@@ -8,6 +8,13 @@ const headless = process.env.FLEETY_PROBE_HEADLESS !== 'false';
 const vehicleCount = readPositiveIntegerOption('vehicles', process.env.FLEETY_PROBE_VEHICLE_COUNT, 1);
 const samplesPerVehicle = readPositiveIntegerOption('samples-per-vehicle', process.env.FLEETY_PROBE_SAMPLES_PER_VEHICLE, 1);
 const concurrency = readPositiveIntegerOption('concurrency', process.env.FLEETY_PROBE_CONCURRENCY, 10);
+const outputEventLimit = readNonNegativeIntegerOption(
+    'output-event-limit',
+    process.env.FLEETY_PROBE_OUTPUT_EVENT_LIMIT,
+    10);
+const browserExecutablePath = readStringOption(
+    'browser-executable-path',
+    process.env.FLEETY_PROBE_BROWSER_EXECUTABLE_PATH);
 
 const startedAt = new Date();
 const runId = startedAt.toISOString().replaceAll(/[-:.TZ]/g, '').slice(0, 14);
@@ -21,7 +28,10 @@ let page;
 
 try {
     const { chromium } = await import('playwright');
-    browser = await chromium.launch({ headless });
+    browser = await chromium.launch({
+        headless,
+        executablePath: browserExecutablePath
+    });
     context = await browser.newContext();
     page = await context.newPage();
 
@@ -52,6 +62,7 @@ try {
     const diagnostics = await page.evaluate(() => window.__fleetyLiveTrackingDiagnostics.snapshot);
     const serverMetrics = await get('/api/operations/telemetry-latency');
     const latencySummary = summarizeRun(telemetryResponses, browserEvents, diagnostics);
+    const outputDiagnostics = limitDiagnostics(diagnostics, outputEventLimit);
 
     writeJson({
         status: latencySummary.missedBrowserUpdateCount === 0 ? 'passed' : 'partial',
@@ -68,9 +79,10 @@ try {
         firstVehicleId: probeVehicles[0]?.vehicle.id ?? null,
         firstTrackingDeviceId: probeVehicles[0]?.deviceSecret.device.id ?? null,
         browserEvent: browserEvents[0] ?? null,
-        browserEvents,
+        browserEvents: browserEvents.slice(0, outputEventLimit),
+        browserEventOutputLimit: outputEventLimit,
         latencySummary,
-        diagnostics,
+        diagnostics: outputDiagnostics,
         serverMetrics
     });
 } catch (error) {
@@ -103,6 +115,36 @@ function readPositiveIntegerOption(name, environmentValue, defaultValue) {
     }
 
     return value;
+}
+
+function readNonNegativeIntegerOption(name, environmentValue, defaultValue) {
+    const argumentPrefix = `--${name}=`;
+    const argumentValue = process.argv.find(argument => argument.startsWith(argumentPrefix))?.slice(argumentPrefix.length);
+    const rawValue = argumentValue ?? environmentValue;
+    if (rawValue === undefined || rawValue === null || rawValue === '') {
+        return defaultValue;
+    }
+
+    const value = Number.parseInt(rawValue, 10);
+    if (!Number.isFinite(value) || value < 0) {
+        writeJson({
+            status: 'failed',
+            baseUrl,
+            error: `${name} must be a non-negative integer.`
+        });
+        process.exit(1);
+    }
+
+    return value;
+}
+
+function readStringOption(name, environmentValue) {
+    const argumentPrefix = `--${name}=`;
+    const argumentValue = process.argv.find(argument => argument.startsWith(argumentPrefix))?.slice(argumentPrefix.length);
+    const rawValue = argumentValue ?? environmentValue;
+    return rawValue && rawValue.trim() !== ''
+        ? rawValue.trim()
+        : undefined;
 }
 
 async function signIn() {
@@ -276,13 +318,21 @@ function summarizeRun(telemetryResponses, browserEvents, diagnostics) {
         browserEventCount: browserEvents.length,
         uniqueUpdatedVehicleCount: updatedVehicleIds.size,
         missedBrowserUpdateCount: Math.max(0, telemetryResponses.length - browserEvents.length),
-        missedVehicleIds,
+        missedVehicleIds: missedVehicleIds.slice(0, outputEventLimit),
+        missedVehicleIdOutputLimit: outputEventLimit,
         receiveToBrowserMilliseconds: summarizeNumbers(browserEvents.map(event => event.receiveToBrowserMilliseconds)),
         publishToBrowserMilliseconds: summarizeNumbers(browserEvents.map(event => event.publishToBrowserMilliseconds)),
         browserApplyMilliseconds: summarizeNumbers(browserEvents.map(event => event.browserApplyMilliseconds)),
         diagnosticsReceivedVehicleUpdateCount: diagnostics.receivedVehicleUpdateCount,
         diagnosticsAppliedVehicleUpdateCount: diagnostics.appliedVehicleUpdateCount,
         diagnosticsFailedVehicleUpdateCount: diagnostics.failedVehicleUpdateCount
+    };
+}
+
+function limitDiagnostics(diagnostics, limit) {
+    return {
+        ...diagnostics,
+        recentVehicleUpdates: diagnostics.recentVehicleUpdates?.slice(0, limit) ?? []
     };
 }
 

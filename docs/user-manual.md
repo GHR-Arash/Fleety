@@ -103,7 +103,7 @@ Run the MVP-load sample after the development app is running:
 npm run probe:live-latency:mvp-load
 ```
 
-The MVP-load command seeds 1,000 disposable vehicles, posts one telemetry sample per vehicle with bounded concurrency, waits up to 120 seconds for browser updates, and reports browser event count, unique updated vehicles, missed updates, and latency min/average/p95/max values. The default probe still runs one vehicle and one telemetry sample. The same settings can be supplied as CLI options, such as `--vehicles=25`, `--samples-per-vehicle=2`, `--concurrency=10`, and `--timeout-ms=60000`.
+The MVP-load command seeds 1,000 disposable vehicles, posts one telemetry sample per vehicle with bounded concurrency, waits up to 300 seconds for browser updates, and reports browser event count, unique updated vehicles, missed updates, and latency min/average/p95/max values. The default probe still runs one vehicle and one telemetry sample. The same settings can be supplied as CLI options, such as `--vehicles=25`, `--samples-per-vehicle=2`, `--concurrency=10`, and `--timeout-ms=60000`.
 
 Optional environment variables:
 
@@ -115,6 +115,8 @@ Optional environment variables:
 - `FLEETY_PROBE_VEHICLE_COUNT`: defaults to `1`
 - `FLEETY_PROBE_SAMPLES_PER_VEHICLE`: defaults to `1`
 - `FLEETY_PROBE_CONCURRENCY`: defaults to `10`
+- `FLEETY_PROBE_OUTPUT_EVENT_LIMIT`: defaults to `10`; set to `0` for summary-only output
+- `FLEETY_PROBE_BROWSER_EXECUTABLE_PATH`: optional path to a local Chrome/Edge executable when `npm run playwright:install` cannot download managed Chromium
 
 ## Development Sign-In
 

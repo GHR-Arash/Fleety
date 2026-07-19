@@ -194,8 +194,9 @@
 - Slice 61 adds `scripts/live-latency-probe.mjs`, a Playwright-based Development runtime probe that seeds disposable fleet assets, opens `/live`, posts telemetry, waits for the browser live-update event, and emits JSON latency evidence.
 - Slice 62 adds root `package.json`/`package-lock.json` with Playwright 1.61.1 and npm scripts for installing Chromium, checking the probe, and running the live latency probe.
 - Slice 63 extends `scripts/live-latency-probe.mjs` with configurable MVP-load mode. The probe accepts vehicle count, samples per vehicle, and concurrency options, collects all `/live` browser update events until the expected count or timeout, and emits missed-update, unique-vehicle, and latency distribution summaries. `npm run probe:live-latency:mvp-load` runs the 1,000-vehicle sample.
+- Slice 64 captures local MVP-load evidence. Playwright's managed Chromium download was blocked by CDN `403 AccessDenied`, so the probe now supports `FLEETY_PROBE_BROWSER_EXECUTABLE_PATH` and ran with local Chrome. The corrected MVP-load command passed with `1000/1000` telemetry accepted, `1000/1000` browser-applied live updates, zero missed updates, receive-to-browser p95 `5863 ms`, publish-to-browser p95 `34 ms`, and browser-apply p95 `48.7 ms`.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 6 target is capturing real MVP-load probe evidence and deeper operational visibility.
+- Next Phase 6 target is deeper operational visibility, followed by security and authorization review.
 
 ## Open Decisions
 
