@@ -97,6 +97,14 @@ npm run probe:live-latency
 
 Use `npm run probe:live-latency:check` for a syntax-only check. The probe uses Development-only `/dev/bootstrap` and `/dev/sign-in`, creates disposable probe fleet assets through the authenticated APIs, opens `/live`, posts telemetry, waits for `fleety:live-vehicle-state-updated`, and prints JSON with browser and server latency measurements.
 
+Run the MVP-load sample after the development app is running:
+
+```powershell
+npm run probe:live-latency:mvp-load
+```
+
+The MVP-load command seeds 1,000 disposable vehicles, posts one telemetry sample per vehicle with bounded concurrency, waits up to 120 seconds for browser updates, and reports browser event count, unique updated vehicles, missed updates, and latency min/average/p95/max values. The default probe still runs one vehicle and one telemetry sample. The same settings can be supplied as CLI options, such as `--vehicles=25`, `--samples-per-vehicle=2`, `--concurrency=10`, and `--timeout-ms=60000`.
+
 Optional environment variables:
 
 - `FLEETY_BASE_URL`: defaults to `http://127.0.0.1:5128`
@@ -104,6 +112,9 @@ Optional environment variables:
 - `FLEETY_DEV_ADMIN_PASSWORD`: defaults to `LocalDev123!`
 - `FLEETY_PROBE_HEADLESS`: set to `false` to show Chromium
 - `FLEETY_PROBE_TIMEOUT_MS`: defaults to `30000`
+- `FLEETY_PROBE_VEHICLE_COUNT`: defaults to `1`
+- `FLEETY_PROBE_SAMPLES_PER_VEHICLE`: defaults to `1`
+- `FLEETY_PROBE_CONCURRENCY`: defaults to `10`
 
 ## Development Sign-In
 

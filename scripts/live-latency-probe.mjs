@@ -3,15 +3,17 @@
 const baseUrl = process.env.FLEETY_BASE_URL ?? 'http://127.0.0.1:5128';
 const adminEmail = process.env.FLEETY_DEV_ADMIN_EMAIL ?? 'admin@fleety.local';
 const adminPassword = process.env.FLEETY_DEV_ADMIN_PASSWORD ?? 'LocalDev123!';
-const timeoutMs = Number.parseInt(process.env.FLEETY_PROBE_TIMEOUT_MS ?? '30000', 10);
+const timeoutMs = readPositiveIntegerOption('timeout-ms', process.env.FLEETY_PROBE_TIMEOUT_MS, 30000);
 const headless = process.env.FLEETY_PROBE_HEADLESS !== 'false';
+const vehicleCount = readPositiveIntegerOption('vehicles', process.env.FLEETY_PROBE_VEHICLE_COUNT, 1);
+const samplesPerVehicle = readPositiveIntegerOption('samples-per-vehicle', process.env.FLEETY_PROBE_SAMPLES_PER_VEHICLE, 1);
+const concurrency = readPositiveIntegerOption('concurrency', process.env.FLEETY_PROBE_CONCURRENCY, 10);
 
 const startedAt = new Date();
 const runId = startedAt.toISOString().replaceAll(/[-:.TZ]/g, '').slice(0, 14);
 const groupName = process.env.FLEETY_PROBE_GROUP_NAME ?? 'Latency Probe';
-const plateNumber = process.env.FLEETY_PROBE_PLATE ?? `LAT-${runId}`;
-const externalDeviceId = process.env.FLEETY_PROBE_DEVICE_ID ?? `latency-probe-${runId}`;
-const idempotencyKey = process.env.FLEETY_PROBE_IDEMPOTENCY_KEY ?? `latency-probe-${runId}`;
+const runSuffix = `${runId}-${process.pid}`;
+const totalTelemetryPosts = vehicleCount * samplesPerVehicle;
 
 let browser;
 let context;
@@ -27,9 +29,13 @@ try {
     await signIn();
 
     const vehicleGroup = await ensureVehicleGroup();
-    const vehicle = await createVehicle(vehicleGroup.id);
-    const deviceSecret = await createDevice();
-    await assignDevice(vehicle.id, deviceSecret.device.id);
+    const probeVehicles = [];
+    for (let index = 0; index < vehicleCount; index += 1) {
+        const vehicle = await createVehicle(vehicleGroup.id, index);
+        const deviceSecret = await createDevice(index);
+        await assignDevice(vehicle.id, deviceSecret.device.id);
+        probeVehicles.push({ vehicle, deviceSecret, index });
+    }
 
     await page.goto(`${baseUrl}/live`, { waitUntil: 'networkidle', timeout: timeoutMs });
     await page.waitForFunction(
@@ -37,46 +43,33 @@ try {
         null,
         { timeout: timeoutMs });
 
-    const browserEventPromise = page.evaluate(() => new Promise(resolve => {
-        window.addEventListener(
-            'fleety:live-vehicle-state-updated',
-            event => resolve(event.detail),
-            { once: true });
-    }));
+    const browserEventsPromise = collectBrowserEvents(totalTelemetryPosts);
 
-    const telemetrySentAt = new Date();
-    const telemetryResponse = await post('/api/ingestion/http/telemetry', {
-        headers: {
-            authorization: `DeviceKey ${deviceSecret.plaintextSecret}`,
-            'idempotency-key': idempotencyKey
-        },
-        data: {
-            deviceId: externalDeviceId,
-            timestamp: telemetrySentAt.toISOString(),
-            latitude: 35.6892,
-            longitude: 51.3890,
-            speedKph: 42,
-            headingDegrees: 87,
-            ignitionOn: true,
-            odometerMeters: 12543000,
-            engineHoursSeconds: 361200
-        },
-        expectedStatus: 202
-    });
+    const telemetryStartedAt = new Date();
+    const telemetryResponses = await postTelemetryBurst(probeVehicles);
 
-    const browserEvent = await browserEventPromise;
+    const browserEvents = await browserEventsPromise;
     const diagnostics = await page.evaluate(() => window.__fleetyLiveTrackingDiagnostics.snapshot);
     const serverMetrics = await get('/api/operations/telemetry-latency');
+    const latencySummary = summarizeRun(telemetryResponses, browserEvents, diagnostics);
 
     writeJson({
-        status: 'passed',
+        status: latencySummary.missedBrowserUpdateCount === 0 ? 'passed' : 'partial',
         baseUrl,
-        telemetryAcceptedStatus: telemetryResponse.status(),
-        vehicleId: vehicle.id,
+        mode: totalTelemetryPosts === 1 ? 'single' : 'load',
+        vehicleCount,
+        samplesPerVehicle,
+        concurrency,
+        totalTelemetryPosts,
+        telemetryAcceptedCount: telemetryResponses.filter(response => response.status === 202).length,
         vehicleGroupId: vehicleGroup.id,
-        trackingDeviceId: deviceSecret.device.id,
-        telemetrySentAt: telemetrySentAt.toISOString(),
-        browserEvent,
+        telemetryStartedAt: telemetryStartedAt.toISOString(),
+        telemetryCompletedAt: new Date().toISOString(),
+        firstVehicleId: probeVehicles[0]?.vehicle.id ?? null,
+        firstTrackingDeviceId: probeVehicles[0]?.deviceSecret.device.id ?? null,
+        browserEvent: browserEvents[0] ?? null,
+        browserEvents,
+        latencySummary,
         diagnostics,
         serverMetrics
     });
@@ -89,6 +82,27 @@ try {
     process.exitCode = 1;
 } finally {
     await browser?.close();
+}
+
+function readPositiveIntegerOption(name, environmentValue, defaultValue) {
+    const argumentPrefix = `--${name}=`;
+    const argumentValue = process.argv.find(argument => argument.startsWith(argumentPrefix))?.slice(argumentPrefix.length);
+    const rawValue = argumentValue ?? environmentValue;
+    if (rawValue === undefined || rawValue === null || rawValue === '') {
+        return defaultValue;
+    }
+
+    const value = Number.parseInt(rawValue, 10);
+    if (!Number.isFinite(value) || value <= 0) {
+        writeJson({
+            status: 'failed',
+            baseUrl,
+            error: `${name} must be a positive integer.`
+        });
+        process.exit(1);
+    }
+
+    return value;
 }
 
 async function signIn() {
@@ -122,7 +136,11 @@ async function ensureVehicleGroup() {
     });
 }
 
-async function createVehicle(vehicleGroupId) {
+async function createVehicle(vehicleGroupId, index) {
+    const plateNumber = process.env.FLEETY_PROBE_PLATE && vehicleCount === 1
+        ? process.env.FLEETY_PROBE_PLATE
+        : `LAT-${runSuffix}-${index + 1}`;
+
     return await post('/api/vehicles', {
         data: {
             vehicleGroupId,
@@ -140,7 +158,11 @@ async function createVehicle(vehicleGroupId) {
     });
 }
 
-async function createDevice() {
+async function createDevice(index) {
+    const externalDeviceId = process.env.FLEETY_PROBE_DEVICE_ID && vehicleCount === 1
+        ? process.env.FLEETY_PROBE_DEVICE_ID
+        : `latency-probe-${runSuffix}-${index + 1}`;
+
     return await post('/api/devices', {
         data: {
             externalDeviceId,
@@ -157,6 +179,135 @@ async function assignDevice(vehicleId, trackingDeviceId) {
         },
         expectedStatus: 201
     });
+}
+
+function collectBrowserEvents(expectedCount) {
+    return page.evaluate(
+        ({ expectedCount, timeoutMs }) => new Promise(resolve => {
+            const events = [];
+            const timeout = window.setTimeout(finish, timeoutMs);
+
+            function finish() {
+                window.clearTimeout(timeout);
+                window.removeEventListener('fleety:live-vehicle-state-updated', onUpdate);
+                resolve(events);
+            }
+
+            function onUpdate(event) {
+                events.push(event.detail);
+                if (events.length >= expectedCount) {
+                    finish();
+                }
+            }
+
+            window.addEventListener('fleety:live-vehicle-state-updated', onUpdate);
+        }),
+        { expectedCount, timeoutMs });
+}
+
+async function postTelemetryBurst(probeVehicles) {
+    const work = [];
+    for (const probeVehicle of probeVehicles) {
+        for (let sampleIndex = 0; sampleIndex < samplesPerVehicle; sampleIndex += 1) {
+            work.push({ ...probeVehicle, sampleIndex });
+        }
+    }
+
+    return await runWithConcurrency(work, concurrency, postTelemetry);
+}
+
+async function postTelemetry(workItem) {
+    const telemetrySentAt = new Date();
+    const deviceId = workItem.deviceSecret.device.externalDeviceId;
+    const idempotencyKey = process.env.FLEETY_PROBE_IDEMPOTENCY_KEY && totalTelemetryPosts === 1
+        ? process.env.FLEETY_PROBE_IDEMPOTENCY_KEY
+        : `latency-probe-${runSuffix}-${workItem.index + 1}-${workItem.sampleIndex + 1}`;
+
+    const response = await post('/api/ingestion/http/telemetry', {
+        headers: {
+            authorization: `DeviceKey ${workItem.deviceSecret.plaintextSecret}`,
+            'idempotency-key': idempotencyKey
+        },
+        data: {
+            deviceId,
+            timestamp: telemetrySentAt.toISOString(),
+            latitude: 35.6892 + (workItem.index * 0.0001),
+            longitude: 51.3890 + (workItem.sampleIndex * 0.0001),
+            speedKph: 42 + (workItem.sampleIndex % 5),
+            headingDegrees: (87 + workItem.sampleIndex) % 360,
+            ignitionOn: true,
+            odometerMeters: 12543000 + (workItem.sampleIndex * 100),
+            engineHoursSeconds: 361200 + (workItem.sampleIndex * 60)
+        },
+        expectedStatus: 202
+    });
+
+    return {
+        status: response.status(),
+        vehicleId: workItem.vehicle.id,
+        trackingDeviceId: workItem.deviceSecret.device.id,
+        sampleIndex: workItem.sampleIndex,
+        telemetrySentAt: telemetrySentAt.toISOString()
+    };
+}
+
+async function runWithConcurrency(items, limit, worker) {
+    const results = new Array(items.length);
+    let nextIndex = 0;
+    const workerCount = Math.min(limit, items.length);
+
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+        while (nextIndex < items.length) {
+            const index = nextIndex;
+            nextIndex += 1;
+            results[index] = await worker(items[index]);
+        }
+    }));
+
+    return results;
+}
+
+function summarizeRun(telemetryResponses, browserEvents, diagnostics) {
+    const expectedVehicleIds = new Set(telemetryResponses.map(response => response.vehicleId));
+    const updatedVehicleIds = new Set(browserEvents.map(event => event.vehicleId).filter(Boolean));
+    const missedVehicleIds = [...expectedVehicleIds].filter(vehicleId => !updatedVehicleIds.has(vehicleId));
+
+    return {
+        browserEventCount: browserEvents.length,
+        uniqueUpdatedVehicleCount: updatedVehicleIds.size,
+        missedBrowserUpdateCount: Math.max(0, telemetryResponses.length - browserEvents.length),
+        missedVehicleIds,
+        receiveToBrowserMilliseconds: summarizeNumbers(browserEvents.map(event => event.receiveToBrowserMilliseconds)),
+        publishToBrowserMilliseconds: summarizeNumbers(browserEvents.map(event => event.publishToBrowserMilliseconds)),
+        browserApplyMilliseconds: summarizeNumbers(browserEvents.map(event => event.browserApplyMilliseconds)),
+        diagnosticsReceivedVehicleUpdateCount: diagnostics.receivedVehicleUpdateCount,
+        diagnosticsAppliedVehicleUpdateCount: diagnostics.appliedVehicleUpdateCount,
+        diagnosticsFailedVehicleUpdateCount: diagnostics.failedVehicleUpdateCount
+    };
+}
+
+function summarizeNumbers(values) {
+    const numbers = values
+        .filter(value => Number.isFinite(value))
+        .sort((left, right) => left - right);
+
+    if (numbers.length === 0) {
+        return {
+            count: 0,
+            min: null,
+            average: null,
+            p95: null,
+            max: null
+        };
+    }
+
+    return {
+        count: numbers.length,
+        min: numbers[0],
+        average: numbers.reduce((sum, value) => sum + value, 0) / numbers.length,
+        p95: numbers[Math.ceil(numbers.length * 0.95) - 1],
+        max: numbers[numbers.length - 1]
+    };
 }
 
 async function get(path) {

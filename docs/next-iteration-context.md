@@ -258,6 +258,8 @@
 - The probe expects PostgreSQL and the Development web app to already be running, plus shell Node with Playwright/Chromium installed. It signs in through `/dev`, seeds disposable fleet assets, opens `/live`, posts telemetry, waits for `fleety:live-vehicle-state-updated`, and prints JSON latency evidence.
 - Slice 62 repo-managed Playwright probe dependency is implemented.
 - Root `package.json`/`package-lock.json` pin Playwright 1.61.1 and add `npm run playwright:install`, `npm run probe:live-latency:check`, and `npm run probe:live-latency`.
+- Slice 63 MVP-load live map probe mode is implemented.
+- `scripts/live-latency-probe.mjs` now accepts `--vehicles`, `--samples-per-vehicle`, and `--concurrency` options plus matching environment variables. `npm run probe:live-latency:mvp-load` runs a 1,000-vehicle sample and emits browser event counts, missed updates, unique updated vehicles, and latency distribution summaries.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
@@ -266,7 +268,7 @@
 
 Phase 6 should continue hardening and release readiness:
 
-1. Validate live map behavior under increasing MVP-load samples.
+1. Run and archive real local evidence from `npm run probe:live-latency:mvp-load` against PostgreSQL and the Development app.
 2. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
 3. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
 
