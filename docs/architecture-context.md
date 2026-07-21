@@ -25,6 +25,7 @@
 - `IAuditWriter` exposes an explicit save boundary for audit-only workflows; asset workflows still persist audit records through their existing repository save operations.
 - Device credential material is excluded from audit metadata; tracking device create/rotate audit records do not store plaintext secrets or secret hashes.
 - HTTP telemetry ingestion is exposed at `POST /api/ingestion/http/telemetry`.
+- HTTP telemetry ingestion has process-local fixed-window rate limiting before payload parsing. It partitions by hashed `Authorization` header when present and falls back to remote IP; over-limit requests return `429 Too Many Requests` with `Retry-After`.
 - Telemetry devices authenticate with `Authorization: DeviceKey {secret}`; this path is separate from ASP.NET Identity user auth.
 - Accepted telemetry is persisted in `fleety.telemetry_records` with device timestamp and server receipt timestamp.
 - Telemetry idempotency is enforced per organization/tracking device/idempotency key.
@@ -120,9 +121,16 @@
 - Dashboard UI exists at `/dashboard`; it is a protected Blazor interactive server page that loads vehicle-group filter options, calls `DashboardSummaryService`, and renders fleet/trip/alert/maintenance overview panels with source drill-through links.
 - Maintenance UI exists at `/maintenance`; it is a protected Blazor interactive server page for plan and record management.
 - Phase 5 dashboard, reports, and maintenance basics are complete; Phase 6 should start with hardening, observability, performance, security, backup/restore, and release-readiness work.
+- The compressed Phase 6 alpha-readiness pass is complete for `v0.1.0-alpha.2` candidacy. It includes health checks, latency metrics, browser live latency probes, 1,000-vehicle MVP-load evidence, ingestion outcome metrics, processing failure metrics, focused security review, and process-local telemetry ingestion rate limiting.
+- Deferred beyond alpha.2: distributed/shared metrics, durable processing retry, observability dashboard UI, automated backup/restore jobs, retention enforcement workers, and security-header/CSP hardening.
 - Operational health endpoints are anonymous: `/health/live` reports web-process liveness, and `/health/ready` reports readiness with PostgreSQL connectivity through `IOperationalHealthProbe`.
 - Authenticated operational telemetry latency metrics are exposed at `GET /api/operations/telemetry-latency`.
+- Authenticated HTTP telemetry ingestion outcome metrics are exposed at `GET /api/operations/telemetry-ingestion`.
+- Authenticated post-persistence telemetry processing failure metrics are exposed at `GET /api/operations/telemetry-processing`.
 - `SignalRLiveTrackingUpdatePublisher` records accepted telemetry receive-to-publish timings through `IOperationalTelemetryMetrics` after `VehicleStateUpdated` fanout succeeds. The initial implementation is process-local and resets on restart.
+- `HttpTelemetryIngestionEndpoint` records process-local ingestion outcome counters through `IOperationalTelemetryMetrics` for accepted and rejected HTTP telemetry requests, including malformed JSON/body failures handled before `HttpTelemetryIngestionService`.
+- Rate-limited telemetry requests record a `RateLimited` ingestion outcome.
+- `HttpTelemetryIngestionService` records process-local processing failure counters through `IOperationalTelemetryMetrics` around latest-state projection, driver assignment lookup, trip processing, alert creation, geofence processing, geofence realtime publishing, and live tracking publishing stages.
 - `VehicleStateUpdated` includes `PublishedAt` so browser probes can compare server publication time to browser receipt time.
 - `TripRouteMap.razor` owns MapLibre JS interop lifecycle through a collocated `TripRouteMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders selected trip route GeoJSON, and marks route start/end points.
 - `LiveMap.razor` owns MapLibre JS interop lifecycle through a collocated `LiveMap.razor.js` module. The JS adapter serves MapLibre GL JS/CSS from `wwwroot/vendor/maplibre`, uses an OpenStreetMap-compatible raster tile style, renders vehicle and trail GeoJSON sources/layers, and disposes map resources when the Blazor component is disposed.

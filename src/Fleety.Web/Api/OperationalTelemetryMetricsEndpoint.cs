@@ -11,6 +11,16 @@ public static class OperationalTelemetryMetricsEndpoint
                 Results.Ok(metrics.GetSnapshot()))
             .RequireAuthorization();
 
+        endpoints.MapGet("/api/operations/telemetry-ingestion", (
+            IOperationalTelemetryMetrics metrics) =>
+                Results.Ok(metrics.GetIngestionSnapshot()))
+            .RequireAuthorization();
+
+        endpoints.MapGet("/api/operations/telemetry-processing", (
+            IOperationalTelemetryMetrics metrics) =>
+                Results.Ok(metrics.GetProcessingFailureSnapshot()))
+            .RequireAuthorization();
+
         return endpoints;
     }
 }

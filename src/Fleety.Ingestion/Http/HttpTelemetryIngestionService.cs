@@ -2,6 +2,7 @@ using Fleety.Application.Fleet;
 using Fleety.Application.Alerts;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
+using Fleety.Application.Operations;
 using Fleety.Application.Telemetry;
 using Fleety.Application.Trips;
 using Fleety.Domain.Fleet;
@@ -23,8 +24,19 @@ public sealed class HttpTelemetryIngestionService(
     IGeofenceAlertCreator geofenceAlerts,
     IOverspeedAlertCreator overspeedAlerts,
     IIdleAlertCreator idleAlerts,
+    IOperationalTelemetryMetrics metrics,
     HttpTelemetryValidator validator)
 {
+    private const string LatestVehicleStateStage = "LatestVehicleState";
+    private const string DriverAssignmentStage = "DriverAssignmentLookup";
+    private const string TripStage = "TripProcessing";
+    private const string OverspeedAlertStage = "OverspeedAlertCreation";
+    private const string IdleAlertStage = "IdleAlertCreation";
+    private const string GeofenceStage = "GeofenceProcessing";
+    private const string GeofenceAlertStage = "GeofenceAlertCreation";
+    private const string GeofencePublishStage = "GeofenceEventPublishing";
+    private const string LiveTrackingPublishStage = "LiveTrackingPublishing";
+
     public async Task<TelemetryIngestionResult> IngestAsync(
         HttpTelemetryRequest request,
         string? authorizationHeader,
@@ -106,20 +118,73 @@ public sealed class HttpTelemetryIngestionService(
 
         await telemetryRecords.AddAsync(telemetryRecord, cancellationToken);
         await telemetryRecords.SaveChangesAsync(cancellationToken);
-        var latestVehicleState = await latestVehicleStates.ApplyTelemetryAsync(telemetryRecord, cancellationToken);
-        var driverAssignment = await driverAssignments.GetActiveByVehicleAsync(
-            device.OrganizationId,
-            assignment.VehicleId,
-            cancellationToken);
-        await trips.ApplyTelemetryAsync(telemetryRecord, driverAssignment?.DriverId, cancellationToken);
-        await overspeedAlerts.CreateAlertAsync(telemetryRecord, cancellationToken);
-        await idleAlerts.CreateAlertAsync(telemetryRecord, latestVehicleState, cancellationToken);
-        var createdGeofenceEvents = await geofences.ApplyTelemetryAsync(telemetryRecord, cancellationToken);
-        await geofenceAlerts.CreateAlertsAsync(createdGeofenceEvents, cancellationToken);
-        await geofenceEvents.PublishGeofenceEventsAsync(createdGeofenceEvents, cancellationToken);
-        await liveTrackingUpdates.PublishVehicleStateUpdatedAsync(latestVehicleState, cancellationToken);
+        var latestVehicleState = await RunProcessingStageAsync(
+            LatestVehicleStateStage,
+            () => latestVehicleStates.ApplyTelemetryAsync(telemetryRecord, cancellationToken));
+        var driverAssignment = await RunProcessingStageAsync(
+            DriverAssignmentStage,
+            () => driverAssignments.GetActiveByVehicleAsync(
+                device.OrganizationId,
+                assignment.VehicleId,
+                cancellationToken));
+        await RunProcessingStageAsync(
+            TripStage,
+            () => trips.ApplyTelemetryAsync(telemetryRecord, driverAssignment?.DriverId, cancellationToken));
+        await RunProcessingStageAsync(
+            OverspeedAlertStage,
+            () => overspeedAlerts.CreateAlertAsync(telemetryRecord, cancellationToken));
+        await RunProcessingStageAsync(
+            IdleAlertStage,
+            () => idleAlerts.CreateAlertAsync(telemetryRecord, latestVehicleState, cancellationToken));
+        var createdGeofenceEvents = await RunProcessingStageAsync(
+            GeofenceStage,
+            () => geofences.ApplyTelemetryAsync(telemetryRecord, cancellationToken));
+        await RunProcessingStageAsync(
+            GeofenceAlertStage,
+            () => geofenceAlerts.CreateAlertsAsync(createdGeofenceEvents, cancellationToken));
+        await RunProcessingStageAsync(
+            GeofencePublishStage,
+            () => geofenceEvents.PublishGeofenceEventsAsync(createdGeofenceEvents, cancellationToken));
+        await RunProcessingStageAsync(
+            LiveTrackingPublishStage,
+            () => liveTrackingUpdates.PublishVehicleStateUpdatedAsync(latestVehicleState, cancellationToken));
 
         return TelemetryIngestionResult.Accepted();
+    }
+
+    private async Task RunProcessingStageAsync(string stage, Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            RecordProcessingFailure(stage, exception);
+            throw;
+        }
+    }
+
+    private async Task<T> RunProcessingStageAsync<T>(string stage, Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            RecordProcessingFailure(stage, exception);
+            throw;
+        }
+    }
+
+    private void RecordProcessingFailure(string stage, Exception exception)
+    {
+        metrics.RecordTelemetryProcessingFailure(new TelemetryProcessingFailureSample(
+            stage,
+            exception.GetType().Name,
+            exception.Message,
+            DateTimeOffset.UtcNow));
     }
 
     private static string? ParseDeviceKey(string? authorizationHeader)

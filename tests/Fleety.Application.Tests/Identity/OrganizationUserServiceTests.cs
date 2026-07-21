@@ -64,6 +64,25 @@ public sealed class OrganizationUserServiceTests
     }
 
     [Fact]
+    public async Task ChangeRolesAsync_RequiresOrganizationAdministrator()
+    {
+        var organizationId = OrganizationId.New();
+        var dispatcherId = UserId.New();
+        var targetId = UserId.New();
+        var repository = new InMemoryOrganizationUserRepository();
+        repository.Users.Add(UserDto(organizationId, targetId, [FleetyRoles.Dispatcher]));
+        var service = new OrganizationUserService(
+            new TestOrganizationContext(organizationId, dispatcherId, [FleetyRoles.Dispatcher]),
+            repository,
+            new InMemoryVehicleGroupRepository());
+
+        var result = await service.ChangeRolesAsync(new(targetId.Value, [FleetyRoles.FleetManager]));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("forbidden", result.Error?.Code);
+    }
+
+    [Fact]
     public async Task ChangePasswordAsync_RejectsMismatchedConfirmation()
     {
         var organizationId = OrganizationId.New();

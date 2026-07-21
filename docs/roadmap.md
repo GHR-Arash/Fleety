@@ -197,6 +197,8 @@ Exit criteria:
 
 Goal: prepare the MVP for real pilot usage.
 
+Status: compressed alpha-readiness pass complete for `v0.1.0-alpha.2` candidacy. Durable retry, distributed observability dashboards, backup/restore automation, retention workers, and security-header/CSP hardening are deferred beyond alpha.2.
+
 Scope:
 
 - Performance testing for live map with at least 1,000 visible vehicles.

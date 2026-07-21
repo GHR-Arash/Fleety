@@ -263,17 +263,27 @@
 - Slice 64 MVP-load probe evidence is captured.
 - Local PostgreSQL and the Development app were used with local Chrome via `FLEETY_PROBE_BROWSER_EXECUTABLE_PATH` because the Playwright CDN returned `403 AccessDenied` for managed Chromium download in this environment.
 - The corrected `npm run probe:live-latency:mvp-load` command uses `--vehicles=1000 --samples-per-vehicle=1 --concurrency=25 --timeout-ms=300000 --output-event-limit=0` and passed with `1000/1000` telemetry accepted, `1000/1000` browser-applied live updates, zero missed updates, receive-to-browser p95 `5863 ms`, publish-to-browser p95 `34 ms`, and browser-apply p95 `48.7 ms`.
+- Slice 65 telemetry ingestion outcome metrics are implemented.
+- Authenticated `GET /api/operations/telemetry-ingestion` returns process-local HTTP telemetry ingestion counters by outcome status. The endpoint records malformed payloads and service-level accepted/rejected outcomes at the web boundary and resets on web process restart.
+- Slice 66 telemetry processing failure metrics are implemented.
+- Authenticated `GET /api/operations/telemetry-processing` returns process-local post-persistence telemetry processing failure counts by stage and last failure details. Unexpected stage failures return `500 Problem` from the ingestion endpoint and record an ingestion `Problem` outcome.
+- Slice 67 focused security and authorization review is complete in `tasks/slice-67-security-review.md`; no critical release blocker was found. Added focused tests that non-admin users cannot change user roles or update organization settings.
+- Slice 68 simple telemetry ingestion rate limiting is implemented. Process-local fixed-window limits apply to `/api/ingestion/http/telemetry`, partitioned by hashed `Authorization` header or remote IP fallback. Over-limit requests return `429` with `Retry-After`.
+- Slice 69 closes the compressed Phase 6 alpha-readiness pass for `v0.1.0-alpha.2` candidacy.
+- Final Slice 69 verification passes: `dotnet build Fleety.slnx --no-restore`, `dotnet test Fleety.slnx --no-build` with 563/563 tests, `npm run probe:live-latency:check`, and escalated `npm audit --audit-level=high` with 0 vulnerabilities.
 - Local PostgreSQL can be started with `docker compose up -d postgres`.
 - Smoke tests exist for every module.
 - Fleet feature behavior includes vehicle groups, vehicles, drivers, tracking devices, and assignment history.
 
 ## Next Implementation Focus
 
-Phase 6 should continue hardening and release readiness:
+Next work should prepare or package `v0.1.0-alpha.2`, or select the first post-alpha hardening slice:
 
-1. Add deeper operational visibility for ingestion, processing failures, live clients, and background maintenance due generation.
-2. Review security and authorization coverage for authentication, device credentials, exports, and maintenance/report workflows.
-3. Decide whether the next milestone is `v0.1.0-alpha.2` after metrics and security review pass.
+1. Release packaging and tag notes for `v0.1.0-alpha.2`.
+2. Durable processing failure retry queue.
+3. Distributed/shared metrics and observability dashboard UI.
+4. Backup/restore automation and retention enforcement.
+5. Security-header/CSP hardening.
 
 ## Phase 1 Non-Goals
 

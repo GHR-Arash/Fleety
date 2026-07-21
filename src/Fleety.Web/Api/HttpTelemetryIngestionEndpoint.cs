@@ -1,5 +1,7 @@
+using Fleety.Application.Operations;
 using Fleety.Ingestion.Contracts;
 using Fleety.Ingestion.Http;
+using Fleety.Web.Operations;
 using System.Text.Json;
 
 namespace Fleety.Web.Api;
@@ -14,11 +16,26 @@ public static class HttpTelemetryIngestionEndpoint
             async (
                 HttpRequest httpRequest,
                 HttpTelemetryIngestionService ingestion,
+                IOperationalTelemetryMetrics metrics,
+                InMemoryTelemetryIngestionRateLimiter rateLimiter,
                 CancellationToken cancellationToken) =>
             {
+                var rateLimitLease = rateLimiter.TryAcquire(httpRequest.HttpContext);
+                if (!rateLimitLease.IsAllowed)
+                {
+                    if (rateLimitLease.RetryAfterSeconds is { } retryAfterSeconds)
+                    {
+                        httpRequest.HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString();
+                    }
+
+                    RecordOutcome(metrics, "RateLimited");
+                    return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+                }
+
                 var authorization = httpRequest.Headers.Authorization.ToString();
                 if (string.IsNullOrWhiteSpace(authorization))
                 {
+                    RecordOutcome(metrics, TelemetryIngestionStatus.Unauthorized.ToString());
                     return Results.Unauthorized();
                 }
 
@@ -30,27 +47,43 @@ public static class HttpTelemetryIngestionEndpoint
                 }
                 catch (JsonException)
                 {
+                    RecordOutcome(metrics, TelemetryIngestionStatus.BadRequest.ToString());
                     return Results.BadRequest(new { error = "Telemetry payload is invalid JSON." });
                 }
                 catch (BadHttpRequestException)
                 {
+                    RecordOutcome(metrics, TelemetryIngestionStatus.BadRequest.ToString());
                     return Results.BadRequest(new { error = "Telemetry payload must be JSON." });
                 }
 
                 if (request is null)
                 {
+                    RecordOutcome(metrics, TelemetryIngestionStatus.BadRequest.ToString());
                     return Results.BadRequest(new { error = "Telemetry payload is required." });
                 }
 
                 var idempotencyKey = httpRequest.Headers[
                     TelemetryIngestionDefaults.IdempotencyKeyHeaderName].ToString();
 
-                var result = await ingestion.IngestAsync(
-                    request,
-                    authorization,
-                    idempotencyKey,
-                    cancellationToken);
+                TelemetryIngestionResult result;
+                try
+                {
+                    result = await ingestion.IngestAsync(
+                        request,
+                        authorization,
+                        idempotencyKey,
+                        cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    RecordOutcome(metrics, "Problem");
+                    return Results.Problem(
+                        title: "Telemetry processing failed.",
+                        detail: "Telemetry was accepted by the endpoint but failed during processing.",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
 
+                RecordOutcome(metrics, result.Status.ToString());
                 return ToHttpResult(result);
             }).DisableAntiforgery();
 
@@ -69,5 +102,10 @@ public static class HttpTelemetryIngestionEndpoint
             TelemetryIngestionStatus.Unprocessable => Results.UnprocessableEntity(new { error = result.Message }),
             _ => Results.Problem(result.Message)
         };
+    }
+
+    private static void RecordOutcome(IOperationalTelemetryMetrics metrics, string status)
+    {
+        metrics.RecordHttpTelemetryIngestion(new TelemetryIngestionOutcomeSample(status, DateTimeOffset.UtcNow));
     }
 }

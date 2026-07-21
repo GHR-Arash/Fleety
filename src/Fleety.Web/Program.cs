@@ -72,6 +72,13 @@ builder.Services.AddScoped<OrganizationSettingsService>();
 builder.Services.AddScoped<OrganizationTimeZoneService>();
 builder.Services.AddScoped<IOperationalHealthProbe, EfOperationalHealthProbe>();
 builder.Services.AddSingleton<IOperationalTelemetryMetrics, InMemoryOperationalTelemetryMetrics>();
+var telemetryIngestionRateLimitOptions = new TelemetryIngestionRateLimitOptions();
+builder.Configuration
+    .GetSection(TelemetryIngestionRateLimitOptions.SectionName)
+    .Bind(telemetryIngestionRateLimitOptions);
+telemetryIngestionRateLimitOptions.Normalize();
+builder.Services.AddSingleton(telemetryIngestionRateLimitOptions);
+builder.Services.AddSingleton<InMemoryTelemetryIngestionRateLimiter>();
 builder.Services.AddScoped<HttpTelemetryValidator>();
 builder.Services.AddScoped<HttpTelemetryIngestionService>();
 builder.Services.AddSingleton(new VehicleStateProcessingOptions());

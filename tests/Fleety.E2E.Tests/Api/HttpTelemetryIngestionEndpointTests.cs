@@ -4,6 +4,7 @@ using Fleety.Application.Fleet;
 using Fleety.Application.Alerts;
 using Fleety.Application.Geofences;
 using Fleety.Application.LiveTracking;
+using Fleety.Application.Operations;
 using Fleety.Application.Telemetry;
 using Fleety.Application.Trips;
 using Fleety.Domain.Fleet;
@@ -12,8 +13,10 @@ using Fleety.Domain.Identity;
 using Fleety.Domain.Telemetry;
 using Fleety.Domain.Trips;
 using Fleety.Ingestion.Contracts;
+using Fleety.Ingestion.Http;
 using Fleety.Processing.Geofences;
 using Fleety.Processing.VehicleStates;
+using Fleety.Web.Operations;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -356,6 +359,110 @@ public sealed class HttpTelemetryIngestionEndpointTests
     }
 
     [Fact]
+    public async Task Post_RecordsTelemetryIngestionOutcomes()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = VehicleId.New();
+        var device = NewDevice(organizationId);
+        var metrics = new CapturingOperationalTelemetryMetrics();
+        await using var app = CreateApp(
+            [device],
+            [new DeviceAssignment(DeviceAssignmentId.New(), organizationId, vehicleId, device.Id, DateTimeOffset.UtcNow)],
+            new InMemoryTelemetryRecordRepository(),
+            metrics: metrics);
+        using var client = app.CreateClient();
+
+        AddDeviceHeaders(client, "secret", "message-1");
+        using var acceptedResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId));
+        client.DefaultRequestHeaders.Authorization = null;
+        client.DefaultRequestHeaders.Remove(TelemetryIngestionDefaults.IdempotencyKeyHeaderName);
+        using var unauthorizedResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId));
+
+        Assert.Equal(HttpStatusCode.Accepted, acceptedResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedResponse.StatusCode);
+        Assert.Collection(
+            metrics.IngestionSamples,
+            sample => Assert.Equal(TelemetryIngestionStatus.Accepted.ToString(), sample.Status),
+            sample => Assert.Equal(TelemetryIngestionStatus.Unauthorized.ToString(), sample.Status));
+    }
+
+    [Fact]
+    public async Task Post_RecordsTelemetryProcessingFailureAndProblemOutcome()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = VehicleId.New();
+        var device = NewDevice(organizationId);
+        var metrics = new CapturingOperationalTelemetryMetrics();
+        var tripProcessor = new CapturingTripProcessor
+        {
+            ExceptionToThrow = new InvalidOperationException("trip processing failed")
+        };
+        await using var app = CreateApp(
+            [device],
+            [new DeviceAssignment(DeviceAssignmentId.New(), organizationId, vehicleId, device.Id, DateTimeOffset.UtcNow)],
+            new InMemoryTelemetryRecordRepository(),
+            tripProcessor: tripProcessor,
+            metrics: metrics);
+        using var client = app.CreateClient();
+        AddDeviceHeaders(client, "secret", "message-1");
+
+        using var response = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Collection(
+            metrics.IngestionSamples,
+            sample => Assert.Equal("Problem", sample.Status));
+        var failure = Assert.Single(metrics.ProcessingFailureSamples);
+        Assert.Equal("TripProcessing", failure.Stage);
+        Assert.Equal(nameof(InvalidOperationException), failure.ExceptionType);
+        Assert.Equal("trip processing failed", failure.Message);
+    }
+
+    [Fact]
+    public async Task Post_ReturnsTooManyRequestsWhenDevicePartitionExceedsRateLimit()
+    {
+        var organizationId = OrganizationId.New();
+        var vehicleId = VehicleId.New();
+        var device = NewDevice(organizationId);
+        var metrics = new CapturingOperationalTelemetryMetrics();
+        await using var app = CreateApp(
+            [device],
+            [new DeviceAssignment(DeviceAssignmentId.New(), organizationId, vehicleId, device.Id, DateTimeOffset.UtcNow)],
+            new InMemoryTelemetryRecordRepository(),
+            metrics: metrics,
+            rateLimitOptions: new TelemetryIngestionRateLimitOptions
+            {
+                Enabled = true,
+                PermitLimit = 1,
+                WindowSeconds = 60
+            });
+        using var client = app.CreateClient();
+
+        AddDeviceHeaders(client, "secret", "message-1");
+        using var acceptedResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId));
+        AddDeviceHeaders(client, "secret", "message-2");
+        using var limitedResponse = await client.PostAsJsonAsync(
+            TelemetryIngestionDefaults.HttpTelemetryRoute,
+            ValidPayload(device.ExternalDeviceId));
+
+        Assert.Equal(HttpStatusCode.Accepted, acceptedResponse.StatusCode);
+        Assert.Equal((HttpStatusCode)429, limitedResponse.StatusCode);
+        Assert.True(limitedResponse.Headers.RetryAfter?.Delta?.TotalSeconds >= 1);
+        Assert.Collection(
+            metrics.IngestionSamples,
+            sample => Assert.Equal(TelemetryIngestionStatus.Accepted.ToString(), sample.Status),
+            sample => Assert.Equal("RateLimited", sample.Status));
+    }
+
+    [Fact]
     public async Task Post_ReturnsUnprocessableForImpossibleCoordinates()
     {
         var device = NewDevice(OrganizationId.New());
@@ -381,7 +488,9 @@ public sealed class HttpTelemetryIngestionEndpointTests
         CapturingGeofenceEventPublisher? geofenceEventPublisher = null,
         CapturingGeofenceAlertCreator? geofenceAlertCreator = null,
         CapturingOverspeedAlertCreator? overspeedAlertCreator = null,
-        CapturingIdleAlertCreator? idleAlertCreator = null)
+        CapturingIdleAlertCreator? idleAlertCreator = null,
+        CapturingOperationalTelemetryMetrics? metrics = null,
+        TelemetryIngestionRateLimitOptions? rateLimitOptions = null)
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -401,6 +510,11 @@ public sealed class HttpTelemetryIngestionEndpointTests
                     services.RemoveAll<IGeofenceAlertCreator>();
                     services.RemoveAll<IOverspeedAlertCreator>();
                     services.RemoveAll<IIdleAlertCreator>();
+                    services.RemoveAll<IOperationalTelemetryMetrics>();
+                    services.RemoveAll<TelemetryIngestionRateLimitOptions>();
+                    services.RemoveAll<InMemoryTelemetryIngestionRateLimiter>();
+                    var resolvedRateLimitOptions = rateLimitOptions ?? new TelemetryIngestionRateLimitOptions();
+                    resolvedRateLimitOptions.Normalize();
                     services.AddSingleton<ITrackingDeviceRepository>(
                         new InMemoryTrackingDeviceRepository(devices));
                     services.AddSingleton<ITrackingDeviceSecretService>(new FakeSecretService());
@@ -428,6 +542,10 @@ public sealed class HttpTelemetryIngestionEndpointTests
                         overspeedAlertCreator ?? new CapturingOverspeedAlertCreator());
                     services.AddSingleton<IIdleAlertCreator>(
                         idleAlertCreator ?? new CapturingIdleAlertCreator());
+                    services.AddSingleton<IOperationalTelemetryMetrics>(
+                        metrics ?? new CapturingOperationalTelemetryMetrics());
+                    services.AddSingleton(resolvedRateLimitOptions);
+                    services.AddSingleton<InMemoryTelemetryIngestionRateLimiter>();
                 });
             });
     }
@@ -643,12 +761,19 @@ public sealed class HttpTelemetryIngestionEndpointTests
     {
         public List<TripProcessingCall> Calls { get; } = [];
 
+        public Exception? ExceptionToThrow { get; init; }
+
         public Task<Trip?> ApplyTelemetryAsync(
             TelemetryRecord telemetryRecord,
             DriverId? driverId,
             CancellationToken cancellationToken)
         {
             Calls.Add(new TripProcessingCall(telemetryRecord, driverId));
+            if (ExceptionToThrow is not null)
+            {
+                throw ExceptionToThrow;
+            }
+
             return Task.FromResult<Trip?>(null);
         }
     }
@@ -722,6 +847,35 @@ public sealed class HttpTelemetryIngestionEndpointTests
     private sealed record IdleAlertCall(
         TelemetryRecord TelemetryRecord,
         LatestVehicleState LatestVehicleState);
+
+    private sealed class CapturingOperationalTelemetryMetrics : IOperationalTelemetryMetrics
+    {
+        public List<TelemetryIngestionOutcomeSample> IngestionSamples { get; } = [];
+
+        public List<TelemetryProcessingFailureSample> ProcessingFailureSamples { get; } = [];
+
+        public void RecordHttpTelemetryIngestion(TelemetryIngestionOutcomeSample sample)
+        {
+            IngestionSamples.Add(sample);
+        }
+
+        public void RecordLiveTelemetryPublished(TelemetryLatencySample sample)
+        {
+        }
+
+        public void RecordTelemetryProcessingFailure(TelemetryProcessingFailureSample sample)
+        {
+            ProcessingFailureSamples.Add(sample);
+        }
+
+        public TelemetryIngestionOutcomeSnapshot GetIngestionSnapshot() =>
+            TelemetryIngestionOutcomeSnapshot.Empty;
+
+        public TelemetryProcessingFailureSnapshot GetProcessingFailureSnapshot() =>
+            TelemetryProcessingFailureSnapshot.Empty;
+
+        public TelemetryLatencySnapshot GetSnapshot() => TelemetryLatencySnapshot.Empty;
+    }
 
     private sealed class InMemoryGeofenceProcessingRepository(
         IReadOnlyCollection<ActiveGeofenceForProcessing> activeGeofences)

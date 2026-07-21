@@ -8,8 +8,11 @@
 - Excluded from MVP: route optimization, dispatch jobs, driver mobile app, fuel integrations, video telematics, predictive maintenance, driver scoring, proof of delivery, billing, advanced polygon editing tools such as snapping/undo/GeoJSON import, and AI recommendations.
 - Detailed implementation spec lives in `docs/fleety-mvp-spec.md`.
 - Concise user-facing usage documentation lives in `docs/user-manual.md` and should be updated whenever user-visible workflows, endpoints, or commands change.
+- Root quick-start and run instructions live in `README.md`.
 - Plain-language trips documentation lives in `docs/trips-guide.md`.
 - Plain-language idle/offline alert documentation lives in `docs/idle-offline-alerts-guide.md`.
+- Plain-language Phase 6 summary lives in `docs/phase-6-summary.md`.
+- DevOps monitoring and incident triage guidance lives in `docs/devops-monitoring-guide.md`.
 - Delivery roadmap lives in `docs/roadmap.md`.
 
 ## Technical State
@@ -195,8 +198,16 @@
 - Slice 62 adds root `package.json`/`package-lock.json` with Playwright 1.61.1 and npm scripts for installing Chromium, checking the probe, and running the live latency probe.
 - Slice 63 extends `scripts/live-latency-probe.mjs` with configurable MVP-load mode. The probe accepts vehicle count, samples per vehicle, and concurrency options, collects all `/live` browser update events until the expected count or timeout, and emits missed-update, unique-vehicle, and latency distribution summaries. `npm run probe:live-latency:mvp-load` runs the 1,000-vehicle sample.
 - Slice 64 captures local MVP-load evidence. Playwright's managed Chromium download was blocked by CDN `403 AccessDenied`, so the probe now supports `FLEETY_PROBE_BROWSER_EXECUTABLE_PATH` and ran with local Chrome. The corrected MVP-load command passed with `1000/1000` telemetry accepted, `1000/1000` browser-applied live updates, zero missed updates, receive-to-browser p95 `5863 ms`, publish-to-browser p95 `34 ms`, and browser-apply p95 `48.7 ms`.
+- Slice 65 adds process-local HTTP telemetry ingestion outcome metrics.
+- Authenticated `GET /api/operations/telemetry-ingestion` returns total ingestion outcomes plus accepted, bad request, unauthorized, forbidden, conflict, unprocessable, problem, and last-outcome details. Counters reset on web process restart.
+- Slice 66 adds process-local telemetry processing failure metrics.
+- Authenticated `GET /api/operations/telemetry-processing` returns post-persistence processing failure counts by stage plus last failure details. HTTP telemetry processing stage failures now return a controlled `500 Problem` response and record an ingestion `Problem` outcome.
+- Slice 67 completes a focused Phase 6 security and authorization review in `tasks/slice-67-security-review.md`; no critical release blocker was found. Added focused admin-authorization tests for user role changes and organization settings updates.
+- Slice 68 adds process-local fixed-window HTTP telemetry ingestion rate limiting. The limiter partitions by hashed `Authorization` header when present and falls back to remote IP; over-limit requests return `429 Too Many Requests` with `Retry-After` and record a `RateLimited` ingestion outcome.
+- Slice 69 closes the compressed Phase 6 alpha-readiness pass for `v0.1.0-alpha.2` candidacy. Verification passes: `dotnet build Fleety.slnx --no-restore`, `dotnet test Fleety.slnx --no-build` with 563/563 tests, `npm run probe:live-latency:check`, and escalated `npm audit --audit-level=high` with 0 vulnerabilities.
+- Deferred beyond alpha.2: distributed/shared metrics, durable processing retry queue, observability dashboard UI, automated backup/restore jobs, retention enforcement workers, and security-header/CSP hardening.
 - External notification channels, multi-level escalation policy, active schedule evaluation, distance-based geofence hysteresis buffers, advanced polygon editing tools, and GeoJSON import/export remain deferred.
-- Next Phase 6 target is deeper operational visibility, followed by security and authorization review.
+- Next target is internal `v0.1.0-alpha.2` release packaging or the first post-alpha hardening slice selected from the deferred list.
 
 ## Open Decisions
 

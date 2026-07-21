@@ -29,6 +29,8 @@ Fleety currently supports local development sign-in and basic fleet registry API
 - Geofence, overspeed, idle, and offline alert rule management UI/APIs, duplicate suppression, list, in-app notifications, assignment, notes, escalation, acknowledgement, and resolution workflow
 - Organization user, role, permission, organization settings, and password management
 - Telemetry-to-live-tracking latency metrics endpoint
+- Telemetry ingestion outcome metrics endpoint
+- Telemetry processing failure metrics endpoint
 
 For a plain-language overview of geofencing behavior, workflows, alerts, and current limitations, see `docs/geofencing-guide.md`.
 
@@ -37,6 +39,14 @@ For a plain-language overview of trips, trip calculation, route points, reports,
 For a plain-language overview of idle and offline alerts, see `docs/idle-offline-alerts-guide.md`.
 
 Administrative create, update, archive, status, secret-rotation, assign, end-assignment, and trip recalculation actions are audit logged internally. There is no user-facing audit log page yet.
+
+Focused Phase 6 security review notes live in `tasks/slice-67-security-review.md`.
+
+For a non-developer summary of the Phase 6 hardening pass, see `docs/phase-6-summary.md`.
+
+For DevOps monitoring and incident triage guidance, see `docs/devops-monitoring-guide.md`.
+
+The compressed Phase 6 alpha-readiness pass is complete for `v0.1.0-alpha.2` candidacy. Deeper distributed observability, durable processing retry, backup/restore automation, retention workers, and security-header/CSP hardening remain deferred beyond alpha.2.
 
 ## Local Setup
 
@@ -72,6 +82,8 @@ Readiness currently checks PostgreSQL connectivity.
 The telemetry latency endpoint requires sign-in:
 
 - `GET /api/operations/telemetry-latency`: returns the in-memory count of telemetry updates published to live tracking, last received/processed/published timestamps, and latest/average/max receive-to-publish latency in milliseconds.
+- `GET /api/operations/telemetry-ingestion`: returns process-local HTTP telemetry ingestion outcome counts, including accepted, bad request, unauthorized, forbidden, conflict, unprocessable, problem, and last-outcome details.
+- `GET /api/operations/telemetry-processing`: returns process-local post-persistence telemetry processing failure counts by stage plus last failure details.
 
 Metrics reset when the web process restarts. The current latency signal measures server-side accepted telemetry receipt through SignalR `VehicleStateUpdated` publication; it does not measure browser rendering or map tile loading time.
 
@@ -266,6 +278,8 @@ Payload:
 ```
 
 Accepted telemetry returns `202`. Missing or invalid device credentials return `401`, inactive devices return `403`, duplicate idempotency keys return `409`, and unusable telemetry such as impossible coordinates or missing active assignment returns `422`.
+
+Telemetry ingestion is rate limited with a process-local fixed window. Over-limit requests return `429 Too Many Requests` with a `Retry-After` response header. The current alpha limiter partitions by hashed device authorization header when present and otherwise by remote IP address.
 
 Accepted telemetry also updates the internal latest vehicle state projection used by the live tracking APIs.
 

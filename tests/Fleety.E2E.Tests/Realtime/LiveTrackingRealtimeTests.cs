@@ -527,10 +527,24 @@ public sealed class LiveTrackingRealtimeTests
     {
         public TelemetryLatencySample? LastSample { get; private set; }
 
+        public void RecordHttpTelemetryIngestion(TelemetryIngestionOutcomeSample sample)
+        {
+        }
+
         public void RecordLiveTelemetryPublished(TelemetryLatencySample sample)
         {
             LastSample = sample;
         }
+
+        public void RecordTelemetryProcessingFailure(TelemetryProcessingFailureSample sample)
+        {
+        }
+
+        public TelemetryIngestionOutcomeSnapshot GetIngestionSnapshot() =>
+            TelemetryIngestionOutcomeSnapshot.Empty;
+
+        public TelemetryProcessingFailureSnapshot GetProcessingFailureSnapshot() =>
+            TelemetryProcessingFailureSnapshot.Empty;
 
         public TelemetryLatencySnapshot GetSnapshot() => TelemetryLatencySnapshot.Empty;
     }
